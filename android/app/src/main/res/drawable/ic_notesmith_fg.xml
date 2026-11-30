@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 5 sheet music staff lines -->
+    <path
+        android:strokeColor="#334155"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:pathData="M24,38 L84,38 M24,46 L84,46 M24,54 L84,54 M24,62 L84,62 M24,70 L84,70" />
+    <!-- Beamed eighth notes stems & beams -->
+    <path
+        android:strokeColor="#F59E0B"
+        android:strokeWidth="4.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M48,67 L48,34 L74,29 L74,62" />
+    <path
+        android:strokeColor="#F59E0B"
+        android:strokeWidth="4.0"
+        android:strokeLineCap="round"
+        android:pathData="M48,42 L74,37" />
+    <!-- Noteheads -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M35,68 a7.5,5.5 0 1,0 15,0 a7.5,5.5 0 1,0 -15,0" />
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M61,63 a7.5,5.5 0 1,0 15,0 a7.5,5.5 0 1,0 -15,0" />
+</vector>

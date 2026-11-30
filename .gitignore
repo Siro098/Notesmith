@@ -1,0 +1,27 @@
+# Dependencies & web build
+node_modules/
+dist/
+*.tsbuildinfo
+
+# IDE & OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
+
+# Local environment & secrets
+.env
+.env.*
+*.pem
+*.pfx
+*.keystore
+*.jks
+
+# Android build & machine-local SDK paths
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+*.apk
+*.aab

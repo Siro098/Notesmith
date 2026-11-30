@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Sheet lines -->
+  <g stroke="#334155" stroke-width="6" stroke-linecap="round">
+    <line x1="96" y1="168" x2="416" y2="168"/>
+    <line x1="96" y1="212" x2="416" y2="212"/>
+    <line x1="96" y1="256" x2="416" y2="256"/>
+    <line x1="96" y1="300" x2="416" y2="300"/>
+    <line x1="96" y1="344" x2="416" y2="344"/>
+  </g>
+  <!-- Beamed eighth notes -->
+  <path d="M210 322V148L354 120V296" fill="none" stroke="url(#gold)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M210 184L354 156" fill="none" stroke="url(#gold)" stroke-width="20" stroke-linecap="round"/>
+  <ellipse cx="184" cy="330" rx="38" ry="28" transform="rotate(-18 184 330)" fill="url(#gold)"/>
+  <ellipse cx="328" cy="304" rx="38" ry="28" transform="rotate(-18 328 304)" fill="url(#gold)"/>
+</svg>

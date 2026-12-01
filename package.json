@@ -11,6 +11,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "android:sync": "npm run build && npx cap sync android",
+    "aab:build": "powershell -ExecutionPolicy Bypass -File scripts/build-aab.ps1",
     "apk:serve": "node scripts/serve-apk.mjs"
   },
   "dependencies": {

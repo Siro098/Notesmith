@@ -17,6 +17,8 @@ Thumbs.db
 *.pfx
 *.keystore
 *.jks
+keystore.properties
+android/keystore.properties
 
 # Android build & machine-local SDK paths
 android/app/build/

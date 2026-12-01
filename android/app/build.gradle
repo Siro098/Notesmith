@@ -8,13 +8,13 @@ if (keystorePropertiesFile.exists()) {
 def hasReleaseKeystore = keystorePropertiesFile.exists() && keystoreProperties.getProperty('storeFile') != null
 
 android {
-    namespace "de.notesmith.verein"
+    namespace "com.liebl.notesmith"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "de.notesmith.verein"
+        applicationId "com.liebl.notesmith"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
+        versionCode 3
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

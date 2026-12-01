@@ -1,4 +1,4 @@
-package de.notesmith.verein;
+package com.liebl.notesmith;
 
 import android.os.Bundle;
 import android.view.WindowManager;

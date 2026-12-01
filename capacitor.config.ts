@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'de.notesmith.verein',
+  appId: 'com.liebl.notesmith',
   appName: 'Notesmith',
   webDir: 'dist',
   backgroundColor: '#0b1120',

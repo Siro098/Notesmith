@@ -1,7 +1,7 @@
 # Datenschutzerklärung / Privacy Policy – Notesmith
 
 **Stand / Effective Date:** 1. Dezember 2026  
-**App:** Notesmith (`de.notesmith.verein`)  
+**App:** Notesmith (`com.liebl.notesmith`)  
 **Entwickler / Developer:** Simon Liebl ([github.com/siro098](https://github.com/siro098))
 
 ---
@@ -51,7 +51,7 @@ Bei Fragen zu dieser Datenschutzerklärung oder zur App erreichst du den Entwick
 ## 🇬🇧 English – Privacy Policy
 
 ### 1. Core Principle: 100% Local, Zero Data Collection
-**Notesmith** (`de.notesmith.verein`) is designed as a strictly offline-first local application. Notesmith **does not collect, transmit, store on external servers, analyze, or share any personal data or usage information** with the developer or any third party.
+**Notesmith** (`com.liebl.notesmith`) is designed as a strictly offline-first local application. Notesmith **does not collect, transmit, store on external servers, analyze, or share any personal data or usage information** with the developer or any third party.
 
 Specifically, Notesmith contains:
 - **no** analytics, telemetry, or crash-reporting SDKs,

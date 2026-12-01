@@ -575,7 +575,7 @@ export const App: React.FC = () => {
               <div>
                 <h1>Über Notesmith & Lizenz</h1>
                 <p className="section-subtitle">
-                  Freie Open-Source-Software für Musikvereine – ohne Werbung, ohne Abo
+                  Kostenlose, quelloffene Software für Musikvereine – ohne Werbung, ohne Abo
                 </p>
               </div>
             </div>
@@ -630,28 +630,41 @@ export const App: React.FC = () => {
                 </div>
               </section>
 
-              {/* AGPLv3 License Notice */}
+              {/* PolyForm Noncommercial 1.0.0 + Musicians Exception */}
               <section className="settings-card">
                 <div className="settings-card-icon">
                   <Scale size={24} />
                 </div>
                 <div className="settings-card-content">
-                  <h2>Lizenzvermerk – GNU AGPLv3</h2>
+                  <h2>Lizenzvermerk – PolyForm Noncommercial 1.0.0</h2>
                   <p>
-                    Copyright © Simon Liebl (<a href="https://github.com/siro098" target="_blank" rel="noopener noreferrer" className="inline-accent-link">github.com/siro098</a>).
+                    <code>Required Notice: Copyright (c) Simon Liebl (https://github.com/siro098)</code>
                   </p>
                   <p>
-                    Dieses Programm ist freie Software: Du kannst es unter den Bedingungen der{' '}
-                    <strong>GNU Affero General Public License, Version 3 (AGPL-3.0)</strong>, wie von der Free Software Foundation veröffentlicht, weitergeben und/oder modifizieren. Bei Weitergabe oder Bereitstellung über ein Netzwerk muss der vollständige Quellcode unter derselben Lizenz (AGPLv3) zugänglich bleiben. Die Veröffentlichung erfolgt ohne jegliche Gewährleistung.
+                    Notesmith steht unter der{' '}
+                    <strong>PolyForm Noncommercial License 1.0.0</strong>. Private Nutzung, Hobby- &amp; Amateurmusik sowie die Nutzung in gemeinnützigen Musikvereinen und Bildungseinrichtungen sind komplett frei; jeglicher kommerzielle Verkauf, Weiterverkauf oder kostenpflichtige Vertrieb der Software durch Dritte ist untersagt.
+                  </p>
+                  <p>
+                    <strong>Zusatzgenehmigung für Musiker, Dirigenten &amp; Unterricht:</strong>{' '}
+                    Das Nutzen der <em>unveränderten</em> App zum Üben, Proben, Dirigieren, Unterrichten und Auftreten ist ausdrücklich <strong>auch bei bezahlten Auftritten (Gagen), Honorartätigkeiten oder entgeltlichem Musikunterricht kostenlos erlaubt</strong>. Die Bereitstellung erfolgt ohne jegliche Gewährleistung.
                   </p>
                   <div className="backup-btn-row">
                     <a
-                      href="https://www.gnu.org/licenses/agpl-3.0.html"
+                      href="https://polyformproject.org/licenses/noncommercial/1.0.0"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="btn-outline link-btn"
                     >
-                      <span>GNU AGPLv3 Lizenztext lesen</span>
+                      <span>PolyForm Noncommercial 1.0.0</span>
+                      <ExternalLink size={15} />
+                    </a>
+                    <a
+                      href="https://github.com/Siro098/Notesmith/blob/main/LICENSE"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-outline link-btn"
+                    >
+                      <span>Vollständige LICENSE &amp; Zusatz</span>
                       <ExternalLink size={15} />
                     </a>
                   </div>

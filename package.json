@@ -2,7 +2,7 @@
   "name": "notesmith",
   "private": true,
   "version": "1.0.0",
-  "license": "AGPL-3.0-only",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "author": "Simon Liebl (https://github.com/siro098)",
   "description": "Offline-fähige Noten- & Setlist-App mit Metronom für den Musikverein",
   "type": "module",

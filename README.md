@@ -52,5 +52,5 @@ npm.cmd run apk:serve
 
 - **Made by Simon Liebl** ([github.com/siro098](https://github.com/siro098))
 - **Freiwillige Unterstützung:** [buymeacoffee.com/siro098](https://buymeacoffee.com/siro098) *(komplett freiwillig – die App ist ohne Einschränkungen kostenlos & werbefrei)*
-- **Lizenz:** Veröffentlicht unter der **GNU Affero General Public License v3.0 (AGPLv3)** – siehe [LICENSE](./LICENSE).
+- **Lizenz:** Veröffentlicht unter der **PolyForm Noncommercial License 1.0.0** *inkl. Zusatzgenehmigung für Musiker, Dirigenten & Musikunterricht* (unveränderte Nutzung der App ist auch bei bezahlten Auftritten/Honoraren kostenlos erlaubt; kommerzieller Weiterverkauf, App-Store-Verkauf oder kostenpflichtiges Hosting der Software sind untersagt) – siehe [LICENSE](./LICENSE).
 - **Drittanbieter-Lizenzen:** Hinweise zu verwendeten Open-Source-Bibliotheken befinden sich in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) sowie direkt in der App unter *Info*.

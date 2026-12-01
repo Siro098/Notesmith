@@ -36,8 +36,10 @@ export function subscribeHardwareBack(onBack: () => boolean): () => void {
 
 export async function saveOrShareBackupFile(
   filename: string,
-  jsonContent: string
+  jsonContent: string,
+  lang: 'de' | 'en' = 'de'
 ): Promise<string> {
+  const isEn = lang === 'en';
   if (Capacitor.isNativePlatform()) {
     const written = await Filesystem.writeFile({
       path: filename,
@@ -47,11 +49,15 @@ export async function saveOrShareBackupFile(
     });
     await Share.share({
       title: 'Notesmith Backup',
-      text: 'Sicherung deiner Noten, Setlists und Markierungen',
+      text: isEn
+        ? 'Backup of your sheet music, setlists, and annotations'
+        : 'Sicherung deiner Noten, Setlists und Markierungen',
       url: written.uri,
-      dialogTitle: 'Notesmith-Backup speichern oder teilen',
+      dialogTitle: isEn
+        ? 'Save or share Notesmith backup'
+        : 'Notesmith-Backup speichern oder teilen',
     });
-    return 'Backup bereit zum Speichern / Teilen!';
+    return isEn ? 'Backup ready to save / share!' : 'Backup bereit zum Speichern / Teilen!';
   }
 
   const blob = new Blob([jsonContent], { type: 'application/json' });
@@ -61,5 +67,5 @@ export async function saveOrShareBackupFile(
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
-  return 'Backup erfolgreich heruntergeladen!';
+  return isEn ? 'Backup downloaded successfully!' : 'Backup erfolgreich heruntergeladen!';
 }

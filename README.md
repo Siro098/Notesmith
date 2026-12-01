@@ -9,7 +9,8 @@ Werbefreie, komplett lokale Offline-App (PWA & Android via Capacitor) für Musik
 - **Auswendig-Lernen-Trainer (SRS):** Automatische Erkennung einzelner Notenzeilen und Taktstriche direkt aus dem PDF – inklusive schrittweisem Verdecken einzelner Takte, Vorzeilen-Kontext, Mini-Positionskarte und Spaced-Repetition-Wiederholungsplan.
 - **Direkt auf Noten schreiben:** Stift, Textmarker, Text-Notizen, Ausschnitt-Werkzeug und Radierer direkt auf jeder PDF-Seite – zoomunabhängig gespeichert.
 - **Eingebautes Metronom:** Präzises Web-Audio-Metronom mit Tap-Tempo, Taktarten (`4/4`, `3/4`, `2/4`, `2/2` Alla breve, `6/8`, `5/4`, `1/4`), Achtel-Unterteilung, speicherbarem Tempo pro Stück sowie **„Nur Licht“-Modus** für lautloses Einzählen beim Auftritt.
-- **Bühnen-Extras:** Einzelseiten- & Doppelseiten-Ansicht, warmes Notenpapier gegen grelles Bühnenlicht, Vollbildmodus und automatische Unterstützung für **Bluetooth-Fußpedale** (`Pfeiltasten` / `PageUp` / `PageDown` / `Leertaste`) sowie Tippen an den Seitenrändern.
+- **Bühnen-Extras & Dunkelmodus:** Einzelseiten- & Doppelseiten-Ansicht, **Farbinvertierer für dunkle Bühnen** (damit das Display im Dunkeln nicht weiß strahlt – inkl. kontrastangepasster Stiftfarben), warmes Notenpapier, Vollbildmodus sowie automatische Unterstützung für **Bluetooth-Fußpedale** (`Pfeiltasten` / `PageUp` / `PageDown` / `Leertaste`) und Tippen an den Seitenrändern.
+- **Zweisprachig (DE / EN):** Komplette Oberfläche jederzeit per Klick zwischen **Deutsch** und **Englisch** umschaltbar.
 - **100 % Lokal & Offline + Backup:** Alle PDFs, Setlists, Lernkarten und Markierungen liegen lokal auf deinem Gerät (IndexedDB) und lassen sich jederzeit als `.notesmith.json`-Datei sichern und auf andere Geräte übertragen.
 
 ## Entwicklung & Start am PC

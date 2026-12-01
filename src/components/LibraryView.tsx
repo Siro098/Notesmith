@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { ScoreMeta, Setlist, TimeSignature } from '../types';
+import { displayCategoryName, useI18n } from '../i18n';
 
 interface LibraryViewProps {
   scores: ScoreMeta[];
@@ -32,6 +33,8 @@ interface LibraryViewProps {
   onDeleteCategory: (name: string) => void;
 }
 
+const ALL_FILTER = '__ALL__';
+
 export const LibraryView: React.FC<LibraryViewProps> = ({
   scores,
   setlists,
@@ -47,9 +50,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onAddCategory,
   onDeleteCategory,
 }) => {
+  const { lang, isEn } = useI18n();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('Alle');
+  const [selectedCategory, setSelectedCategory] = useState(ALL_FILTER);
   const [isDragging, setIsDragging] = useState(false);
 
   // Category creation & deletion UI state
@@ -65,15 +69,17 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     const q = search.trim().toLowerCase();
     return scores.filter((s) => {
       const matchesCat =
-        selectedCategory === 'Alle' || s.category === selectedCategory;
+        selectedCategory === ALL_FILTER || s.category === selectedCategory;
+      const localizedCat = displayCategoryName(s.category, lang).toLowerCase();
       const matchesQuery =
         !q ||
         s.title.toLowerCase().includes(q) ||
         s.composer.toLowerCase().includes(q) ||
-        s.category.toLowerCase().includes(q);
+        s.category.toLowerCase().includes(q) ||
+        localizedCat.includes(q);
       return matchesCat && matchesQuery;
     });
-  }, [scores, search, selectedCategory]);
+  }, [scores, search, selectedCategory, lang]);
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
@@ -86,13 +92,17 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const handleQuickAddSetlist = (score: ScoreMeta, sl: Setlist) => {
     onAddScoreToSetlist(score.id, sl.id);
     setSetlistPickerScore(null);
-    setAddedToast(`„${score.title}“ zu „${sl.name}“ hinzugefügt`);
+    setAddedToast(
+      isEn
+        ? `Added “${score.title}” to “${sl.name}”`
+        : `„${score.title}“ zu „${sl.name}“ hinzugefügt`
+    );
     window.setTimeout(() => setAddedToast(null), 2400);
   };
 
   const commitNewCategory = () => {
     const trimmed = newCatName.trim();
-    if (!trimmed || trimmed.toLowerCase() === 'alle') {
+    if (!trimmed || trimmed.toLowerCase() === 'alle' || trimmed.toLowerCase() === 'all') {
       setNewCatName('');
       setIsAddingCat(false);
       return;
@@ -104,13 +114,18 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   const handleRemoveCategory = (cat: string) => {
     const usedCount = scores.filter((s) => s.category === cat).length;
+    const shownCat = displayCategoryName(cat, lang);
     const msg =
       usedCount > 0
-        ? `Kategorie „${cat}“ löschen? (${usedCount} ${usedCount === 1 ? 'Stück wird' : 'Stücke werden'} auf „Ohne Kategorie“ gesetzt, die PDFs bleiben erhalten.)`
-        : `Kategorie „${cat}“ wirklich löschen?`;
+        ? isEn
+          ? `Delete category “${shownCat}”? (${usedCount} ${usedCount === 1 ? 'piece will be' : 'pieces will be'} set to “Uncategorized”; the PDFs remain safe.)`
+          : `Kategorie „${shownCat}“ löschen? (${usedCount} ${usedCount === 1 ? 'Stück wird' : 'Stücke werden'} auf „Ohne Kategorie“ gesetzt, die PDFs bleiben erhalten.)`
+        : isEn
+          ? `Really delete category “${shownCat}”?`
+          : `Kategorie „${shownCat}“ wirklich löschen?`;
     if (window.confirm(msg)) {
       if (selectedCategory === cat) {
-        setSelectedCategory('Alle');
+        setSelectedCategory(ALL_FILTER);
       }
       onDeleteCategory(cat);
     }
@@ -146,9 +161,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       {/* Header Row */}
       <div className="section-header">
         <div>
-          <h1>Notenarchiv</h1>
+          <h1>{isEn ? 'Sheet Music Library' : 'Notenarchiv'}</h1>
           <p className="section-subtitle">
-            {scores.length} {scores.length === 1 ? 'Musikstück' : 'Musikstücke'} lokal auf diesem Gerät gespeichert
+            {isEn
+              ? `${scores.length} ${scores.length === 1 ? 'piece' : 'pieces'} stored locally on this device`
+              : `${scores.length} ${scores.length === 1 ? 'Musikstück' : 'Musikstücke'} lokal auf diesem Gerät gespeichert`}
           </p>
         </div>
 
@@ -160,7 +177,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             onClick={() => fileInputRef.current?.click()}
           >
             <Upload size={18} />
-            <span>{isImporting ? importStatusText || 'Importiere…' : 'PDFs importieren'}</span>
+            <span>
+              {isImporting
+                ? importStatusText || (isEn ? 'Importing…' : 'Importiere…')
+                : isEn
+                  ? 'Import PDFs'
+                  : 'PDFs importieren'}
+            </span>
           </button>
         </div>
       </div>
@@ -172,7 +195,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <Search size={17} />
             <input
               type="search"
-              placeholder="Titel oder Komponist/Arrangeur suchen…"
+              placeholder={
+                isEn ? 'Search title or composer/arranger…' : 'Titel oder Komponist/Arrangeur suchen…'
+              }
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -182,10 +207,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         <div className="category-chips">
           <button
             type="button"
-            className={`chip-btn ${selectedCategory === 'Alle' ? 'selected' : ''}`}
-            onClick={() => setSelectedCategory('Alle')}
+            className={`chip-btn ${selectedCategory === ALL_FILTER ? 'selected' : ''}`}
+            onClick={() => setSelectedCategory(ALL_FILTER)}
           >
-            Alle
+            {isEn ? 'All' : 'Alle'}
           </button>
 
           {categories.map((cat) => (
@@ -198,14 +223,18 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 className="chip-main-tap"
                 onClick={() => setSelectedCategory(cat)}
               >
-                {cat}
+                {displayCategoryName(cat, lang)}
               </button>
               {isEditingCats && (
                 <button
                   type="button"
                   className="chip-delete-btn"
                   onClick={() => handleRemoveCategory(cat)}
-                  title={`Kategorie „${cat}“ löschen`}
+                  title={
+                    isEn
+                      ? `Delete category “${displayCategoryName(cat, lang)}”`
+                      : `Kategorie „${displayCategoryName(cat, lang)}“ löschen`
+                  }
                 >
                   <X size={13} />
                 </button>
@@ -224,7 +253,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               <input
                 type="text"
                 autoFocus
-                placeholder="Kategoriename…"
+                placeholder={isEn ? 'Category name…' : 'Kategoriename…'}
                 value={newCatName}
                 onChange={(e) => setNewCatName(e.target.value)}
                 onKeyDown={(e) => {
@@ -234,7 +263,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   }
                 }}
               />
-              <button type="submit" className="cat-form-ok" title="Hinzufügen">
+              <button type="submit" className="cat-form-ok" title={isEn ? 'Add' : 'Hinzufügen'}>
                 <Check size={15} />
               </button>
               <button
@@ -244,7 +273,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   setIsAddingCat(false);
                   setNewCatName('');
                 }}
-                title="Abbrechen"
+                title={isEn ? 'Cancel' : 'Abbrechen'}
               >
                 <X size={15} />
               </button>
@@ -255,7 +284,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               className="chip-btn chip-action"
               onClick={() => setIsAddingCat(true)}
             >
-              <Plus size={14} /> Kategorie
+              <Plus size={14} /> {isEn ? 'Category' : 'Kategorie'}
             </button>
           )}
 
@@ -264,10 +293,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               type="button"
               className={`chip-btn chip-manage ${isEditingCats ? 'active-manage' : ''}`}
               onClick={() => setIsEditingCats((v) => !v)}
-              title="Kategorien zum Löschen ein-/ausblenden"
+              title={isEn ? 'Manage categories' : 'Kategorien zum Löschen ein-/ausblenden'}
             >
               <Settings2 size={14} />
-              {isEditingCats ? 'Fertig' : 'Bearbeiten'}
+              {isEditingCats ? (isEn ? 'Done' : 'Fertig') : isEn ? 'Edit' : 'Bearbeiten'}
             </button>
           )}
         </div>
@@ -279,9 +308,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <div className="empty-icon-circle">
             <FilePlus2 size={36} />
           </div>
-          <h2>Deine digitale Notenmappe ist noch leer</h2>
+          <h2>
+            {isEn ? 'Your digital music folder is empty' : 'Deine digitale Notenmappe ist noch leer'}
+          </h2>
           <p>
-            Ziehe deine Noten-PDFs einfach hierher oder tippe auf den Button, um beliebig viele PDFs auf einmal zu importieren. Alles bleibt 100 % werbefrei und offline auf deinem Gerät.
+            {isEn
+              ? 'Drag & drop your sheet music PDFs here or tap the button to import multiple PDFs at once. Everything stays 100% ad-free and offline on your device.'
+              : 'Ziehe deine Noten-PDFs einfach hierher oder tippe auf den Button, um beliebig viele PDFs auf einmal zu importieren. Alles bleibt 100 % werbefrei und offline auf deinem Gerät.'}
           </p>
           <div className="empty-actions" onClick={(e) => e.stopPropagation()}>
             <button
@@ -289,21 +322,26 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               className="btn-primary"
               onClick={() => fileInputRef.current?.click()}
             >
-              <Upload size={18} /> PDF-Dateien auswählen
+              <Upload size={18} /> {isEn ? 'Select PDF files' : 'PDF-Dateien auswählen'}
             </button>
             <button
               type="button"
               className="btn-secondary"
               onClick={onCreateDemoScore}
             >
-              <Sparkles size={18} /> Beispiel-Marsch zum Testen erzeugen
+              <Sparkles size={18} />{' '}
+              {isEn ? 'Generate demo march to try out' : 'Beispiel-Marsch zum Testen erzeugen'}
             </button>
           </div>
         </div>
       ) : filteredScores.length === 0 ? (
         <div className="empty-filtered">
           <Music size={28} />
-          <p>Keine Stücke für diese Suche oder Kategorie gefunden.</p>
+          <p>
+            {isEn
+              ? 'No pieces found for this search or category.'
+              : 'Keine Stücke für diese Suche oder Kategorie gefunden.'}
+          </p>
         </div>
       ) : (
         <div className="scores-grid">
@@ -326,7 +364,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   </div>
                 )}
                 <span className="page-count-pill">
-                  {score.pageCount} {score.pageCount === 1 ? 'Seite' : 'Seiten'}
+                  {score.pageCount}{' '}
+                  {isEn
+                    ? score.pageCount === 1
+                      ? 'page'
+                      : 'pages'
+                    : score.pageCount === 1
+                      ? 'Seite'
+                      : 'Seiten'}
                 </span>
                 {score.bpm && (
                   <span className="bpm-pill">
@@ -338,7 +383,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               <div className="score-card-body">
                 <div className="score-card-meta" onClick={() => onOpenScore(score)}>
                   {score.category && (
-                    <span className="score-category-tag">{score.category}</span>
+                    <span className="score-category-tag">
+                      {displayCategoryName(score.category, lang)}
+                    </span>
                   )}
                   <h3 title={score.title}>{score.title}</h3>
                   {score.composer && <p className="score-composer">{score.composer}</p>}
@@ -348,7 +395,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   <button
                     type="button"
                     className="icon-action-btn"
-                    title="Zu einer Setlist hinzufügen"
+                    title={isEn ? 'Add to setlist' : 'Zu einer Setlist hinzufügen'}
                     onClick={() => setSetlistPickerScore(score)}
                   >
                     <FolderPlus size={16} />
@@ -356,7 +403,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   <button
                     type="button"
                     className="icon-action-btn"
-                    title="Details & Tempo bearbeiten"
+                    title={isEn ? 'Edit details & tempo' : 'Details & Tempo bearbeiten'}
                     onClick={() => setEditingScore({ ...score })}
                   >
                     <Edit3 size={16} />
@@ -364,13 +411,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   <button
                     type="button"
                     className="icon-action-btn danger"
-                    title="Aus Archiv löschen"
+                    title={isEn ? 'Delete from library' : 'Aus Archiv löschen'}
                     onClick={() => {
-                      if (
-                        window.confirm(
-                          `„${score.title}“ inklusive aller Markierungen wirklich löschen?`
-                        )
-                      ) {
+                      const confirmMsg = isEn
+                        ? `Delete “${score.title}” including all annotations?`
+                        : `„${score.title}“ inklusive aller Markierungen wirklich löschen?`;
+                      if (window.confirm(confirmMsg)) {
                         onDeleteScore(score);
                       }
                     }}
@@ -388,7 +434,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       {editingScore && (
         <div className="modal-backdrop" onClick={() => setEditingScore(null)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <h2>Stück-Details bearbeiten</h2>
+            <h2>{isEn ? 'Edit Piece Details' : 'Stück-Details bearbeiten'}</h2>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -398,7 +444,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               className="modal-form"
             >
               <label>
-                <span>Titel</span>
+                <span>{isEn ? 'Title' : 'Titel'}</span>
                 <input
                   type="text"
                   required
@@ -410,10 +456,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               </label>
 
               <label>
-                <span>Komponist / Arrangeur</span>
+                <span>{isEn ? 'Composer / Arranger' : 'Komponist / Arrangeur'}</span>
                 <input
                   type="text"
-                  placeholder="z.B. Kurt Gäble / Ernst Mosch"
+                  placeholder={isEn ? 'e.g. John Philip Sousa' : 'z.B. Kurt Gäble / Ernst Mosch'}
                   value={editingScore.composer}
                   onChange={(e) =>
                     setEditingScore({ ...editingScore, composer: e.target.value })
@@ -423,29 +469,29 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
               <div className="form-row-2">
                 <label>
-                  <span>Kategorie</span>
+                  <span>{isEn ? 'Category' : 'Kategorie'}</span>
                   <select
                     value={editingScore.category}
                     onChange={(e) =>
                       setEditingScore({ ...editingScore, category: e.target.value })
                     }
                   >
-                    <option value="">Ohne Kategorie</option>
+                    <option value="">{isEn ? 'Uncategorized' : 'Ohne Kategorie'}</option>
                     {categories.map((cat) => (
                       <option key={cat} value={cat}>
-                        {cat}
+                        {displayCategoryName(cat, lang)}
                       </option>
                     ))}
                   </select>
                 </label>
 
                 <label>
-                  <span>Standard-Tempo (BPM)</span>
+                  <span>{isEn ? 'Default Tempo (BPM)' : 'Standard-Tempo (BPM)'}</span>
                   <input
                     type="number"
                     min={30}
                     max={260}
-                    placeholder="z.B. 116"
+                    placeholder={isEn ? 'e.g. 116' : 'z.B. 116'}
                     value={editingScore.bpm ?? ''}
                     onChange={(e) =>
                       setEditingScore({
@@ -458,7 +504,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               </div>
 
               <label>
-                <span>Taktart für Metronom</span>
+                <span>{isEn ? 'Metronome Time Signature' : 'Taktart für Metronom'}</span>
                 <select
                   value={editingScore.timeSignature ?? '4/4'}
                   onChange={(e) =>
@@ -471,10 +517,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   <option value="4/4">4/4</option>
                   <option value="3/4">3/4</option>
                   <option value="2/4">2/4</option>
-                  <option value="2/2">2/2 (Alla breve / Marsch)</option>
+                  <option value="2/2">
+                    {isEn ? '2/2 (Cut time / March)' : '2/2 (Alla breve / Marsch)'}
+                  </option>
                   <option value="6/8">6/8</option>
                   <option value="5/4">5/4</option>
-                  <option value="1/4">Ohne Akzent</option>
+                  <option value="1/4">{isEn ? 'No accent' : 'Ohne Akzent'}</option>
                 </select>
               </label>
 
@@ -484,10 +532,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   className="btn-ghost"
                   onClick={() => setEditingScore(null)}
                 >
-                  Abbrechen
+                  {isEn ? 'Cancel' : 'Abbrechen'}
                 </button>
                 <button type="submit" className="btn-primary">
-                  Speichern
+                  {isEn ? 'Save' : 'Speichern'}
                 </button>
               </div>
             </form>
@@ -499,13 +547,23 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       {setlistPickerScore && (
         <div className="modal-backdrop" onClick={() => setSetlistPickerScore(null)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <h2>Zu Setlist hinzufügen</h2>
+            <h2>{isEn ? 'Add to Setlist' : 'Zu Setlist hinzufügen'}</h2>
             <p className="modal-subtitle">
-              Wähle eine Setlist für <strong>„{setlistPickerScore.title}“</strong>:
+              {isEn ? (
+                <>
+                  Choose a setlist for <strong>“{setlistPickerScore.title}”</strong>:
+                </>
+              ) : (
+                <>
+                  Wähle eine Setlist für <strong>„{setlistPickerScore.title}“</strong>:
+                </>
+              )}
             </p>
             {setlists.length === 0 ? (
               <p className="empty-hint">
-                Du hast noch keine Setlist angelegt. Wechsle oben zum Reiter „Setlists“, um eine Auftrittsmappe zu erstellen.
+                {isEn
+                  ? 'You have not created a setlist yet. Switch to the “Setlists” tab above to create one.'
+                  : 'Du hast noch keine Setlist angelegt. Wechsle oben zum Reiter „Setlists“, um eine Auftrittsmappe zu erstellen.'}
               </p>
             ) : (
               <div className="setlist-pick-list">
@@ -518,9 +576,18 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   >
                     <div>
                       <strong>{sl.name}</strong>
-                      <span>{sl.items.length} Stücke</span>
+                      <span>
+                        {sl.items.length}{' '}
+                        {isEn
+                          ? sl.items.length === 1
+                            ? 'piece'
+                            : 'pieces'
+                          : sl.items.length === 1
+                            ? 'Stück'
+                            : 'Stücke'}
+                      </span>
                     </div>
-                    <span className="plus-badge">+ Hinzufügen</span>
+                    <span className="plus-badge">{isEn ? '+ Add' : '+ Hinzufügen'}</span>
                   </button>
                 ))}
               </div>
@@ -531,7 +598,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 className="btn-ghost"
                 onClick={() => setSetlistPickerScore(null)}
               >
-                Schließen
+                {isEn ? 'Close' : 'Schließen'}
               </button>
             </div>
           </div>

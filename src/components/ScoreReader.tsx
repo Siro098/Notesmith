@@ -11,6 +11,7 @@ import {
   ListMusic,
   Maximize2,
   Minimize2,
+  Moon,
   MousePointer,
   Pen,
   RotateCcw,
@@ -29,6 +30,7 @@ import {
   NormalizedPoint,
   ScoreMeta,
   Setlist,
+  SheetTheme,
   StrokeAnnotation,
   StudyCard,
   TimeSignature,
@@ -44,24 +46,47 @@ import { createId } from '../utils/id';
 import { createNewStudyCard } from '../utils/srs';
 import { detectScoreStaffCards } from '../utils/staffDetector';
 import { useViewport } from '../utils/useViewport';
+import { displayCardLabel, useI18n } from '../i18n';
 import { MetronomeWidget } from './MetronomePanel';
 import { metronome } from '../audio/metronomeEngine';
 
-const PEN_COLORS = [
-  { label: 'Rot', value: '#dc2626' },
-  { label: 'Blau', value: '#2563eb' },
-  { label: 'Grün', value: '#16a34a' },
-  { label: 'Schwarz', value: '#111827' },
-];
+const SHEET_THEME_KEY = 'notesmith-sheet-theme';
 
-const HIGHLIGHT_COLORS = [
-  { label: 'Gelb', value: '#facc15' },
-  { label: 'Grün', value: '#4ade80' },
-  { label: 'Pink', value: '#f472b6' },
-  { label: 'Cyan', value: '#38bdf8' },
-];
+export function loadSheetTheme(): SheetTheme {
+  try {
+    const raw = localStorage.getItem(SHEET_THEME_KEY);
+    if (raw === 'light' || raw === 'warm' || raw === 'inverted') {
+      return raw;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return 'light';
+}
 
-const CROP_LABEL_PRESETS = ['Intro', '1. Teil', '2. Teil', 'Trio', 'Solo', 'Schluss'];
+export function saveSheetTheme(theme: SheetTheme): void {
+  try {
+    localStorage.setItem(SHEET_THEME_KEY, theme);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function adaptAnnotationColor(color: string, inverted: boolean): string {
+  if (!inverted) return color;
+  switch (color.toLowerCase()) {
+    case '#111827':
+      return '#f8fafc';
+    case '#dc2626':
+      return '#f87171';
+    case '#2563eb':
+      return '#60a5fa';
+    case '#16a34a':
+      return '#4ade80';
+    default:
+      return color;
+  }
+}
 
 interface SinglePageCanvasProps {
   pdfDoc: PDFDocumentProxy;
@@ -70,7 +95,7 @@ interface SinglePageCanvasProps {
   targetWidth: number;
   targetHeight: number;
   zoom: number;
-  warmPaper: boolean;
+  sheetTheme: SheetTheme;
   tool: AnnotationTool;
   penColor: string;
   highlightColor: string;
@@ -88,7 +113,7 @@ const SinglePageCanvas: React.FC<SinglePageCanvasProps> = ({
   targetWidth,
   targetHeight,
   zoom,
-  warmPaper,
+  sheetTheme,
   tool,
   penColor,
   highlightColor,
@@ -98,6 +123,7 @@ const SinglePageCanvas: React.FC<SinglePageCanvasProps> = ({
   onDeleteCropCard,
   onEdgeTap,
 }) => {
+  const { lang, isEn } = useI18n();
   const pdfCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const annoCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const renderTaskRef = useRef<RenderTask | null>(null);
@@ -119,6 +145,13 @@ const SinglePageCanvas: React.FC<SinglePageCanvasProps> = ({
   const [draftCrop, setDraftCrop] = useState<CropRect | null>(null);
   const [pendingCrop, setPendingCrop] = useState<CropRect | null>(null);
   const [cropLabel, setCropLabel] = useState('');
+
+  const isInverted = sheetTheme === 'inverted';
+  const isWarm = sheetTheme === 'warm';
+
+  const cropPresets = isEn
+    ? ['Intro', 'Part 1', 'Part 2', 'Trio', 'Solo', 'Ending']
+    : ['Intro', '1. Teil', '2. Teil', 'Trio', 'Solo', 'Schluss'];
 
   // Load saved annotations for this score+page
   useEffect(() => {
@@ -167,19 +200,24 @@ const SinglePageCanvas: React.FC<SinglePageCanvasProps> = ({
 
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
-        ctx.fillStyle = warmPaper ? '#fdf8ec' : '#ffffff';
+        const bg = isWarm ? '#fdf8ec' : '#ffffff';
+        ctx.fillStyle = bg;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
         const task = page.render({
           canvasContext: ctx,
           viewport: renderViewport,
-          background: warmPaper ? '#fdf8ec' : '#ffffff',
+          background: bg,
         });
         renderTaskRef.current = task;
         await task.promise;
       } catch (err: unknown) {
-        // Ignore RenderingCancelledException
-        if (err && typeof err === 'object' && 'name' in err && err.name === 'RenderingCancelledException') {
+        if (
+          err &&
+          typeof err === 'object' &&
+          'name' in err &&
+          err.name === 'RenderingCancelledException'
+        ) {
           return;
         }
       }
@@ -193,9 +231,9 @@ const SinglePageCanvas: React.FC<SinglePageCanvasProps> = ({
         renderTaskRef.current = null;
       }
     };
-  }, [pdfDoc, pageNumber, targetWidth, targetHeight, zoom, warmPaper]);
+  }, [pdfDoc, pageNumber, targetWidth, targetHeight, zoom, isWarm]);
 
-  // Draw annotations onto overlay canvas
+  // Draw annotations onto overlay canvas (adapting ink contrast in Dark Stage mode)
   const redrawAnnotations = useCallback(
     (list: AnnotationItem[], currentStroke: StrokeAnnotation | null) => {
       const canvas = annoCanvasRef.current;
@@ -214,18 +252,19 @@ const SinglePageCanvas: React.FC<SinglePageCanvasProps> = ({
 
       const drawSingleItem = (item: AnnotationItem) => {
         ctx.save();
+        const renderColor = adaptAnnotationColor(item.color, isInverted);
         if (item.kind === 'pen' || item.kind === 'highlighter') {
           if (item.points.length === 0) {
             ctx.restore();
             return;
           }
-          ctx.strokeStyle = item.color;
-          ctx.fillStyle = item.color;
+          ctx.strokeStyle = renderColor;
+          ctx.fillStyle = renderColor;
           ctx.lineWidth = Math.max(1.5, item.width * canvas.width);
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
           if (item.kind === 'highlighter') {
-            ctx.globalAlpha = 0.36;
+            ctx.globalAlpha = isInverted ? 0.3 : 0.36;
           }
 
           if (item.points.length === 1) {
@@ -249,7 +288,7 @@ const SinglePageCanvas: React.FC<SinglePageCanvasProps> = ({
         } else if (item.kind === 'text') {
           const pxSize = Math.max(12, Math.round(item.fontSize * canvas.width));
           ctx.font = `700 ${pxSize}px system-ui, -apple-system, sans-serif`;
-          ctx.fillStyle = item.color;
+          ctx.fillStyle = renderColor;
           ctx.textBaseline = 'top';
           const lines = item.text.split('\n');
           lines.forEach((line, idx) => {
@@ -270,12 +309,12 @@ const SinglePageCanvas: React.FC<SinglePageCanvasProps> = ({
         drawSingleItem(currentStroke);
       }
     },
-    [cssSize]
+    [cssSize, isInverted]
   );
 
   useEffect(() => {
     redrawAnnotations(items, activeStrokeRef.current);
-  }, [items, cssSize, redrawAnnotations]);
+  }, [items, cssSize, isInverted, redrawAnnotations]);
 
   const persistItems = useCallback(
     (nextItems: AnnotationItem[], pushHistory = true) => {
@@ -397,7 +436,11 @@ const SinglePageCanvas: React.FC<SinglePageCanvasProps> = ({
     if (tool === 'crop') {
       if (draftCrop && draftCrop.w >= 0.05 && draftCrop.h >= 0.025) {
         setPendingCrop(draftCrop);
-        setCropLabel(`S.${pageNumber} · Abschnitt ${pageStudyCards.length + 1}`);
+        setCropLabel(
+          isEn
+            ? `P.${pageNumber} · Section ${pageStudyCards.length + 1}`
+            : `S.${pageNumber} · Abschnitt ${pageStudyCards.length + 1}`
+        );
       }
       setDraftCrop(null);
       cropStartRef.current = null;
@@ -440,16 +483,22 @@ const SinglePageCanvas: React.FC<SinglePageCanvasProps> = ({
 
   const handleClearPage = () => {
     if (items.length === 0) return;
-    if (window.confirm(`Alle Notizen auf Seite ${pageNumber} wirklich löschen?`)) {
+    const msg = isEn
+      ? `Delete all annotations on page ${pageNumber}?`
+      : `Alle Notizen auf Seite ${pageNumber} wirklich löschen?`;
+    if (window.confirm(msg)) {
       persistItems([]);
     }
   };
 
   return (
-    <div className="sheet-page-frame" style={{ width: cssSize.width, height: cssSize.height }}>
+    <div
+      className={`sheet-page-frame theme-${sheetTheme}`}
+      style={{ width: cssSize.width, height: cssSize.height }}
+    >
       <canvas
         ref={pdfCanvasRef}
-        className="pdf-render-canvas"
+        className={`pdf-render-canvas ${isInverted ? 'inverted' : ''}`}
         style={{ width: cssSize.width, height: cssSize.height }}
       />
       <canvas
@@ -477,7 +526,9 @@ const SinglePageCanvas: React.FC<SinglePageCanvasProps> = ({
           <input
             type="text"
             autoFocus
-            placeholder="Notiz (z.B. p subito, Atemzeichen)..."
+            placeholder={
+              isEn ? 'Note (e.g. p subito, breath mark)...' : 'Notiz (z.B. p subito, Atemzeichen)...'
+            }
             value={pendingTextValue}
             onChange={(e) => setPendingTextValue(e.target.value)}
             onKeyDown={(e) => {
@@ -511,7 +562,7 @@ const SinglePageCanvas: React.FC<SinglePageCanvasProps> = ({
             }}
           >
             <span className="crop-saved-tag">
-              {card.label}
+              {displayCardLabel(card.label, lang)}
               {onDeleteCropCard && (
                 <button
                   type="button"
@@ -519,7 +570,7 @@ const SinglePageCanvas: React.FC<SinglePageCanvasProps> = ({
                     e.stopPropagation();
                     onDeleteCropCard(card.id);
                   }}
-                  title="Lern-Ausschnitt entfernen"
+                  title={isEn ? 'Remove study snippet' : 'Lern-Ausschnitt entfernen'}
                 >
                   ✕
                 </button>
@@ -543,12 +594,14 @@ const SinglePageCanvas: React.FC<SinglePageCanvasProps> = ({
       {pendingCrop && (
         <div className="modal-backdrop" onClick={() => setPendingCrop(null)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <h2>Lern-Ausschnitt benennen</h2>
+            <h2>{isEn ? 'Name Study Snippet' : 'Lern-Ausschnitt benennen'}</h2>
             <p className="modal-subtitle">
-              Dieser Bereich landet sofort in deinem Spaced-Repetition-Trainer:
+              {isEn
+                ? 'This excerpt will be added straight to your memorization trainer:'
+                : 'Dieser Bereich landet sofort in deinem Spaced-Repetition-Trainer:'}
             </p>
             <div className="crop-preset-chips">
-              {CROP_LABEL_PRESETS.map((preset) => (
+              {cropPresets.map((preset) => (
                 <button
                   key={preset}
                   type="button"
@@ -564,13 +617,16 @@ const SinglePageCanvas: React.FC<SinglePageCanvasProps> = ({
               onSubmit={(e) => {
                 e.preventDefault();
                 if (onCreateCropCard) {
-                  onCreateCropCard(pendingCrop, cropLabel.trim() || 'Ausschnitt');
+                  onCreateCropCard(
+                    pendingCrop,
+                    cropLabel.trim() || (isEn ? 'Snippet' : 'Ausschnitt')
+                  );
                 }
                 setPendingCrop(null);
               }}
             >
               <label>
-                <span>Bezeichnung</span>
+                <span>{isEn ? 'Label' : 'Bezeichnung'}</span>
                 <input
                   type="text"
                   autoFocus
@@ -585,10 +641,10 @@ const SinglePageCanvas: React.FC<SinglePageCanvasProps> = ({
                   className="btn-ghost"
                   onClick={() => setPendingCrop(null)}
                 >
-                  Abbrechen
+                  {isEn ? 'Cancel' : 'Abbrechen'}
                 </button>
                 <button type="submit" className="btn-primary">
-                  Speichern
+                  {isEn ? 'Save' : 'Speichern'}
                 </button>
               </div>
             </form>
@@ -598,15 +654,21 @@ const SinglePageCanvas: React.FC<SinglePageCanvasProps> = ({
 
       {tool !== 'none' && tool !== 'crop' && (history.length > 0 || items.length > 0) && (
         <div className="page-mini-actions">
-          <span className="page-badge-mini">S. {pageNumber}</span>
+          <span className="page-badge-mini">
+            {isEn ? 'P.' : 'S.'} {pageNumber}
+          </span>
           {history.length > 0 && (
             <button
               type="button"
               className="page-action-chip"
               onClick={handleUndo}
-              title="Letzte Änderung auf dieser Seite rückgängig machen"
+              title={
+                isEn
+                  ? 'Undo last change on this page'
+                  : 'Letzte Änderung auf dieser Seite rückgängig machen'
+              }
             >
-              <RotateCcw size={13} /> Rückgängig
+              <RotateCcw size={13} /> {isEn ? 'Undo' : 'Rückgängig'}
             </button>
           )}
           {items.length > 0 && (
@@ -614,7 +676,11 @@ const SinglePageCanvas: React.FC<SinglePageCanvasProps> = ({
               type="button"
               className="page-action-chip danger"
               onClick={handleClearPage}
-              title="Alle Markierungen auf dieser Seite entfernen"
+              title={
+                isEn
+                  ? 'Clear all annotations on this page'
+                  : 'Alle Markierungen auf dieser Seite entfernen'
+              }
             >
               <Trash2 size={13} />
             </button>
@@ -654,6 +720,7 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
   onScoreUpdated,
   onBack,
 }) => {
+  const { lang, isEn } = useI18n();
   const { isPhone, isCompact } = useViewport();
   const stageRef = useRef<HTMLDivElement | null>(null);
   const readerRootRef = useRef<HTMLDivElement | null>(null);
@@ -665,7 +732,7 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
   const [currentPage, setCurrentPage] = useState(1);
   const [twoPageMode, setTwoPageMode] = useState(() => window.innerWidth >= 1100);
   const [zoom, setZoom] = useState(1);
-  const [warmPaper, setWarmPaper] = useState(false);
+  const [sheetTheme, setSheetTheme] = useState<SheetTheme>(loadSheetTheme);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const [tool, setTool] = useState<AnnotationTool>(() => initialTool);
@@ -675,12 +742,40 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
   const [showSetlistDrawer, setShowSetlistDrawer] = useState(false);
   const [cropToast, setCropToast] = useState<string | null>(null);
 
+  const updateTheme = (next: SheetTheme) => {
+    setSheetTheme(next);
+    saveSheetTheme(next);
+  };
+
+  const penColors = [
+    { label: isEn ? 'Red' : 'Rot', value: '#dc2626' },
+    { label: isEn ? 'Blue' : 'Blau', value: '#2563eb' },
+    { label: isEn ? 'Green' : 'Grün', value: '#16a34a' },
+    {
+      label:
+        sheetTheme === 'inverted'
+          ? isEn
+            ? 'White (Dark Stage)'
+            : 'Weiß (Bühnenmodus)'
+          : isEn
+            ? 'Black'
+            : 'Schwarz',
+      value: '#111827',
+    },
+  ];
+
+  const highlightColors = [
+    { label: isEn ? 'Yellow' : 'Gelb', value: '#facc15' },
+    { label: isEn ? 'Green' : 'Grün', value: '#4ade80' },
+    { label: 'Pink', value: '#f472b6' },
+    { label: 'Cyan', value: '#38bdf8' },
+  ];
+
   const [stageSize, setStageSize] = useState<{ width: number; height: number }>(() => ({
     width: Math.max(260, window.innerWidth - 20),
     height: Math.max(300, window.innerHeight - 150),
   }));
 
-  // Measure available stage width & height so pages always fit any device screen
   useEffect(() => {
     const updateSize = () => {
       if (stageRef.current) {
@@ -705,7 +800,6 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
     };
   }, []);
 
-  // Load PDF document when score changes
   useEffect(() => {
     let cancelled = false;
     let loadedDoc: PDFDocumentProxy | null = null;
@@ -714,14 +808,15 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
     setError(null);
     setCurrentPage(1);
 
-    // Apply piece's stored BPM / time signature to metronome automatically
     metronome.applyScoreSettings(score.bpm, score.timeSignature);
 
     const load = async () => {
       try {
         const buffer = await getScorePdfData(score.id);
         if (!buffer) {
-          throw new Error('PDF-Daten wurden lokal nicht gefunden.');
+          throw new Error(
+            isEn ? 'PDF data could not be found locally.' : 'PDF-Daten wurden lokal nicht gefunden.'
+          );
         }
         const doc = await loadPdfDocument(buffer);
         if (cancelled) {
@@ -733,7 +828,13 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
         setLoading(false);
       } catch (err: unknown) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Fehler beim Öffnen des PDFs.');
+          setError(
+            err instanceof Error
+              ? err.message
+              : isEn
+                ? 'Failed to open PDF.'
+                : 'Fehler beim Öffnen des PDFs.'
+          );
           setLoading(false);
         }
       }
@@ -746,7 +847,7 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
         void loadedDoc.destroy();
       }
     };
-  }, [score.id, score.bpm, score.timeSignature]);
+  }, [score.id, score.bpm, score.timeSignature, isEn]);
 
   const totalPages = pdfDoc?.numPages ?? score.pageCount ?? 1;
   const effectiveTwoPage = twoPageMode && !isPhone;
@@ -840,7 +941,7 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
         await document.exitFullscreen();
       }
     } catch {
-      // Ignore if unsupported on iOS Safari standalone
+      // Ignore if unsupported
     }
   };
 
@@ -868,7 +969,7 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
         <div className="reader-left">
           <button type="button" className="btn-ghost reader-back-btn" onClick={onBack}>
             <ArrowLeft size={18} />
-            <span className="hide-mobile">Zurück</span>
+            <span className="hide-mobile">{isEn ? 'Back' : 'Zurück'}</span>
           </button>
 
           <div className="reader-title-block">
@@ -883,7 +984,9 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
             <div className="reader-piece-sub">
               {score.composer && <span>{score.composer}</span>}
               {currentSetlistItem?.note && (
-                <span className="setlist-item-note">· Hinweis: {currentSetlistItem.note}</span>
+                <span className="setlist-item-note">
+                  · {isEn ? 'Note' : 'Hinweis'}: {currentSetlistItem.note}
+                </span>
               )}
             </div>
           </div>
@@ -896,7 +999,7 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
               type="button"
               className={`tool-toggle-btn ${showSetlistDrawer ? 'active' : ''}`}
               onClick={() => setShowSetlistDrawer((v) => !v)}
-              title="Setlist-Ablauf einblenden"
+              title={isEn ? 'Show setlist order' : 'Setlist-Ablauf einblenden'}
             >
               <ListMusic size={18} />
               <span className="hide-tablet">{activeSetlist.name}</span>
@@ -908,7 +1011,15 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
               type="button"
               className={`tool-toggle-btn ${effectiveTwoPage ? 'active' : ''}`}
               onClick={() => setTwoPageMode((v) => !v)}
-              title={effectiveTwoPage ? 'Einzelseiten-Ansicht' : 'Doppelseiten-Ansicht'}
+              title={
+                effectiveTwoPage
+                  ? isEn
+                    ? 'Single-page view'
+                    : 'Einzelseiten-Ansicht'
+                  : isEn
+                    ? 'Two-page spread'
+                    : 'Doppelseiten-Ansicht'
+              }
             >
               {effectiveTwoPage ? <Columns2 size={18} /> : <FileText size={18} />}
             </button>
@@ -916,11 +1027,29 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
 
           <button
             type="button"
-            className={`tool-toggle-btn ${warmPaper ? 'active' : ''}`}
-            onClick={() => setWarmPaper((v) => !v)}
-            title="Augenfreundliches warmes Notenpapier (gegen Bühnenlicht)"
+            className={`tool-toggle-btn ${sheetTheme === 'warm' ? 'active' : ''}`}
+            onClick={() => updateTheme(sheetTheme === 'warm' ? 'light' : 'warm')}
+            title={
+              isEn
+                ? 'Warm sheet paper (reduces glare)'
+                : 'Augenfreundliches warmes Notenpapier (gegen Bühnenlicht)'
+            }
           >
             <Sparkles size={18} />
+          </button>
+
+          <button
+            type="button"
+            className={`tool-toggle-btn ${sheetTheme === 'inverted' ? 'active' : ''}`}
+            onClick={() => updateTheme(sheetTheme === 'inverted' ? 'light' : 'inverted')}
+            title={
+              isEn
+                ? 'Dark Stage Mode: Invert sheet music (no bright white glare)'
+                : 'Dunkle Bühne: Notenblatt invertieren (kein grelles Weiß)'
+            }
+          >
+            <Moon size={18} />
+            <span className="hide-tablet">{isEn ? 'Invert' : 'Dunkel'}</span>
           </button>
 
           <div className="zoom-group hide-mobile">
@@ -928,7 +1057,7 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
               type="button"
               className="icon-btn"
               onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.15).toFixed(2)))}
-              title="Verkleinern"
+              title={isEn ? 'Zoom out' : 'Verkleinern'}
             >
               <ZoomOut size={17} />
             </button>
@@ -936,7 +1065,7 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
               type="button"
               className="zoom-reset-btn"
               onClick={() => setZoom(1)}
-              title="Auf Bildschirmhöhe einpassen"
+              title={isEn ? 'Fit to screen' : 'Auf Bildschirmhöhe einpassen'}
             >
               {Math.round(zoom * 100)}%
             </button>
@@ -944,7 +1073,7 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
               type="button"
               className="icon-btn"
               onClick={() => setZoom((z) => Math.min(2.5, +(z + 0.15).toFixed(2)))}
-              title="Vergrößern"
+              title={isEn ? 'Zoom in' : 'Vergrößern'}
             >
               <ZoomIn size={17} />
             </button>
@@ -954,7 +1083,7 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
             type="button"
             className="icon-btn"
             onClick={toggleFullscreen}
-            title="Vollbildmodus"
+            title={isEn ? 'Fullscreen mode' : 'Vollbildmodus'}
           >
             {isFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
           </button>
@@ -968,10 +1097,14 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
             type="button"
             className={`anno-btn ${tool === 'none' ? 'selected' : ''}`}
             onClick={() => setTool('none')}
-            title="Blättern & Lesen (Seitenränder antippen oder Fußpedal nutzen)"
+            title={
+              isEn
+                ? 'Read & turn pages (tap page edges or use foot pedal)'
+                : 'Blättern & Lesen (Seitenränder antippen oder Fußpedal nutzen)'
+            }
           >
             <MousePointer size={16} />
-            <span>Lesen / Blättern</span>
+            <span>{isEn ? 'Read / Turn' : 'Lesen / Blättern'}</span>
           </button>
           <button
             type="button"
@@ -979,7 +1112,7 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
             onClick={() => setTool(tool === 'pen' ? 'none' : 'pen')}
           >
             <Pen size={16} />
-            <span>Stift</span>
+            <span>{isEn ? 'Pen' : 'Stift'}</span>
           </button>
           <button
             type="button"
@@ -987,7 +1120,7 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
             onClick={() => setTool(tool === 'highlighter' ? 'none' : 'highlighter')}
           >
             <Highlighter size={16} />
-            <span>Marker</span>
+            <span>{isEn ? 'Highlighter' : 'Marker'}</span>
           </button>
           <button
             type="button"
@@ -995,7 +1128,7 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
             onClick={() => setTool(tool === 'text' ? 'none' : 'text')}
           >
             <Type size={16} />
-            <span>Text</span>
+            <span>{isEn ? 'Text' : 'Text'}</span>
           </button>
           <button
             type="button"
@@ -1003,28 +1136,34 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
             onClick={() => setTool(tool === 'eraser' ? 'none' : 'eraser')}
           >
             <Eraser size={16} />
-            <span>Radierer</span>
+            <span>{isEn ? 'Eraser' : 'Radierer'}</span>
           </button>
           <button
             type="button"
             className={`anno-btn ${tool === 'crop' ? 'selected' : ''}`}
             onClick={() => setTool(tool === 'crop' ? 'none' : 'crop')}
-            title="Lern-Ausschnitt für Spaced Repetition aufziehen"
+            title={
+              isEn
+                ? 'Draw study snippet for memorization trainer'
+                : 'Lern-Ausschnitt für Spaced Repetition aufziehen'
+            }
           >
             <Scissors size={16} />
-            <span>Ausschnitt</span>
+            <span>{isEn ? 'Snippet' : 'Ausschnitt'}</span>
           </button>
         </div>
 
         {tool === 'crop' && (
           <div className="anno-options-group">
-            <span className="crop-toolbar-hint hide-mobile">Rahmen ziehen oder:</span>
+            <span className="crop-toolbar-hint hide-mobile">
+              {isEn ? 'Drag box or:' : 'Rahmen ziehen oder:'}
+            </span>
             {onCreateStudyCardsBatch && (
               <button
                 type="button"
                 className="chip-btn selected"
                 onClick={() => {
-                  setCropToast('Erkenne Notenzeilen…');
+                  setCropToast(isEn ? 'Detecting staves…' : 'Erkenne Notenzeilen…');
                   void (async () => {
                     const buffer = await getScorePdfData(score.id);
                     if (!buffer) return;
@@ -1032,14 +1171,18 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
                     await onCreateStudyCardsBatch(res.cards);
                     setCropToast(
                       res.usedFallback
-                        ? `${res.cards.length} Abschnitte erstellt!`
-                        : `${res.detectedStaffCount} Notenzeilen automatisch erkannt!`
+                        ? isEn
+                          ? `${res.cards.length} sections created!`
+                          : `${res.cards.length} Abschnitte erstellt!`
+                        : isEn
+                          ? `${res.detectedStaffCount} staves detected automatically!`
+                          : `${res.detectedStaffCount} Notenzeilen automatisch erkannt!`
                     );
                     window.setTimeout(() => setCropToast(null), 2800);
                   })();
                 }}
               >
-                <Wand2 size={14} /> Notenzeilen erkennen
+                <Wand2 size={14} /> {isEn ? 'Auto-detect staves' : 'Notenzeilen erkennen'}
               </button>
             )}
           </div>
@@ -1047,12 +1190,18 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
 
         {(tool === 'pen' || tool === 'text') && (
           <div className="anno-options-group">
-            {PEN_COLORS.map((c) => (
+            {penColors.map((c) => (
               <button
                 key={c.value}
                 type="button"
                 className={`color-swatch ${penColor === c.value ? 'active' : ''}`}
-                style={{ backgroundColor: c.value }}
+                style={{
+                  backgroundColor: adaptAnnotationColor(c.value, sheetTheme === 'inverted'),
+                  border:
+                    sheetTheme === 'inverted' && c.value === '#111827'
+                      ? '2px solid #64748b'
+                      : undefined,
+                }}
                 onClick={() => setPenColor(c.value)}
                 title={c.label}
               />
@@ -1078,7 +1227,7 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
 
         {tool === 'highlighter' && (
           <div className="anno-options-group">
-            {HIGHLIGHT_COLORS.map((c) => (
+            {highlightColors.map((c) => (
               <button
                 key={c.value}
                 type="button"
@@ -1103,7 +1252,11 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
       {/* Main Sheet Music Stage */}
       <div className="reader-stage" ref={stageRef}>
         {cropToast && <div className="toast-banner">{cropToast}</div>}
-        {loading && <div className="reader-status">Notenblatt wird geladen…</div>}
+        {loading && (
+          <div className="reader-status">
+            {isEn ? 'Loading sheet music…' : 'Notenblatt wird geladen…'}
+          </div>
+        )}
         {error && <div className="reader-status error">{error}</div>}
 
         {!loading && !error && pdfDoc && (
@@ -1115,7 +1268,7 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
               targetWidth={pageTargetWidth}
               targetHeight={stageSize.height}
               zoom={zoom}
-              warmPaper={warmPaper}
+              sheetTheme={sheetTheme}
               tool={tool}
               penColor={penColor}
               highlightColor={highlightColor}
@@ -1127,7 +1280,11 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
                 if (!onCreateStudyCard) return;
                 const card = createNewStudyCard(score.id, currentPage, label, rect);
                 void onCreateStudyCard(card).then(() => {
-                  setCropToast(`„${card.label}“ zum Trainer hinzugefügt!`);
+                  setCropToast(
+                    isEn
+                      ? `“${displayCardLabel(card.label, lang)}” added to trainer!`
+                      : `„${card.label}“ zum Trainer hinzugefügt!`
+                  );
                   window.setTimeout(() => setCropToast(null), 2200);
                 });
               }}
@@ -1145,7 +1302,7 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
                 targetWidth={pageTargetWidth}
                 targetHeight={stageSize.height}
                 zoom={zoom}
-                warmPaper={warmPaper}
+                sheetTheme={sheetTheme}
                 tool={tool}
                 penColor={penColor}
                 highlightColor={highlightColor}
@@ -1157,7 +1314,11 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
                   if (!onCreateStudyCard) return;
                   const card = createNewStudyCard(score.id, currentPage + 1, label, rect);
                   void onCreateStudyCard(card).then(() => {
-                    setCropToast(`„${card.label}“ zum Trainer hinzugefügt!`);
+                    setCropToast(
+                      isEn
+                        ? `“${displayCardLabel(card.label, lang)}” added to trainer!`
+                        : `„${card.label}“ zum Trainer hinzugefügt!`
+                    );
                     window.setTimeout(() => setCropToast(null), 2200);
                   });
                 }}
@@ -1224,19 +1385,29 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
           <span>
             {canGoPrevPage
               ? isPhone
-                ? 'Zurück'
-                : 'Vorherige Seite'
+                ? isEn
+                  ? 'Prev'
+                  : 'Zurück'
+                : isEn
+                  ? 'Previous page'
+                  : 'Vorherige Seite'
               : hasPrevPiece
                 ? isPhone
-                  ? 'Vorh. Stück'
-                  : 'Vorheriges Stück'
-                : 'Anfang'}
+                  ? isEn
+                    ? 'Prev piece'
+                    : 'Vorh. Stück'
+                  : isEn
+                    ? 'Previous piece'
+                    : 'Vorheriges Stück'
+                : isEn
+                  ? 'Start'
+                  : 'Anfang'}
           </span>
         </button>
 
         <div className="page-indicator">
           <span>
-            {isPhone ? 'S. ' : 'Seite '}
+            {isPhone ? (isEn ? 'P. ' : 'S. ') : isEn ? 'Page ' : 'Seite '}
             <strong>
               {effectiveTwoPage && currentPage + 1 <= totalPages
                 ? `${currentPage}–${currentPage + 1}`
@@ -1246,7 +1417,7 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
           </span>
           {nextSetlistScore && !canGoNextPage && (
             <span className="up-next-hint">
-              Nächstes: <strong>{nextSetlistScore.title}</strong>
+              {isEn ? 'Up next:' : 'Nächstes:'} <strong>{nextSetlistScore.title}</strong>
             </span>
           )}
         </div>
@@ -1260,13 +1431,23 @@ export const ScoreReader: React.FC<ScoreReaderProps> = ({
           <span>
             {canGoNextPage
               ? isPhone
-                ? 'Weiter'
-                : 'Nächste Seite'
+                ? isEn
+                  ? 'Next'
+                  : 'Weiter'
+                : isEn
+                  ? 'Next page'
+                  : 'Nächste Seite'
               : hasNextPiece
                 ? isPhone
-                  ? 'Nächstes →'
-                  : 'Nächstes Stück →'
-                : 'Ende'}
+                  ? isEn
+                    ? 'Next →'
+                    : 'Nächstes →'
+                  : isEn
+                    ? 'Next piece →'
+                    : 'Nächstes Stück →'
+                : isEn
+                  ? 'End'
+                  : 'Ende'}
           </span>
           <ChevronRight size={19} />
         </button>

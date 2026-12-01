@@ -1,5 +1,7 @@
 export type AnnotationTool = 'none' | 'pen' | 'highlighter' | 'text' | 'eraser' | 'crop';
 
+export type SheetTheme = 'light' | 'warm' | 'inverted';
+
 export interface NormalizedPoint {
   x: number; // 0..1 relative to page width
   y: number; // 0..1 relative to page height

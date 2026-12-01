@@ -6,6 +6,7 @@ import {
   Flame,
   Layers,
   MapPin,
+  Moon,
   Play,
   RotateCcw,
   Scissors,
@@ -16,7 +17,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { ScoreMeta, Setlist, SrsRating, StudyCard } from '../types';
+import { ScoreMeta, Setlist, SheetTheme, SrsRating, StudyCard } from '../types';
 import { getScorePdfData } from '../db';
 import { loadPdfDocument } from '../utils/pdfService';
 import {
@@ -31,6 +32,8 @@ import {
   detectScoreStaffCards,
 } from '../utils/staffDetector';
 import { metronome } from '../audio/metronomeEngine';
+import { displayCardLabel, useI18n } from '../i18n';
+import { loadSheetTheme, saveSheetTheme } from './ScoreReader';
 
 interface SongPositionHeaderProps {
   card: StudyCard;
@@ -47,9 +50,9 @@ const SongPositionHeader: React.FC<SongPositionHeaderProps> = ({
   docCache,
   onOpenFullContext,
 }) => {
+  const { lang, isEn } = useI18n();
   const miniCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Render miniature page thumbnail for visual "Where on the sheet am I?" map
   useEffect(() => {
     let cancelled = false;
     const renderMini = async () => {
@@ -89,7 +92,6 @@ const SongPositionHeader: React.FC<SongPositionHeaderProps> = ({
   }, [card.scoreId, card.pageNumber, docCache]);
 
   const totalPages = Math.max(1, score?.pageCount ?? 1);
-  // Overall position 0..100% through the entire piece
   const midY = card.rect.y + card.rect.h / 2;
   const songProgressPct = Math.min(
     100,
@@ -106,7 +108,17 @@ const SongPositionHeader: React.FC<SongPositionHeaderProps> = ({
   const indexOnPage = sortedPageCards.findIndex((c) => c.id === card.id);
 
   const verticalZoneLabel =
-    midY < 0.34 ? 'Oben' : midY < 0.67 ? 'Mitte' : 'Unten';
+    midY < 0.34
+      ? isEn
+        ? 'Top'
+        : 'Oben'
+      : midY < 0.67
+        ? isEn
+          ? 'Middle'
+          : 'Mitte'
+        : isEn
+          ? 'Bottom'
+          : 'Unten';
 
   return (
     <div className="song-pos-bar">
@@ -114,7 +126,7 @@ const SongPositionHeader: React.FC<SongPositionHeaderProps> = ({
         type="button"
         className="minimap-thumb-btn"
         onClick={onOpenFullContext}
-        title="Ganze Seite mit Umfeld anzeigen"
+        title={isEn ? 'Show full page context' : 'Ganze Seite mit Umfeld anzeigen'}
       >
         <canvas ref={miniCanvasRef} className="minimap-canvas" />
         <div
@@ -130,26 +142,33 @@ const SongPositionHeader: React.FC<SongPositionHeaderProps> = ({
 
       <div className="song-pos-details">
         <div className="song-pos-top-row">
-          <strong className="song-pos-title">{score?.title ?? 'Musikstück'}</strong>
-          {score?.bpm && (
-            <span className="srs-bpm-badge">
-              ♩={score.bpm}
-            </span>
-          )}
+          <strong className="song-pos-title">
+            {score?.title ?? (isEn ? 'Piece' : 'Musikstück')}
+          </strong>
+          {score?.bpm && <span className="srs-bpm-badge">♩={score.bpm}</span>}
         </div>
 
         <div className="song-pos-meta">
           <span>
-            Seite {card.pageNumber}/{totalPages} · {verticalZoneLabel}
+            {isEn ? 'Page' : 'Seite'} {card.pageNumber}/{totalPages} · {verticalZoneLabel}
             {indexOnPage >= 0 && sortedPageCards.length > 1
-              ? ` (${indexOnPage + 1}. von ${sortedPageCards.length} auf S.${card.pageNumber})`
+              ? isEn
+                ? ` (${indexOnPage + 1} of ${sortedPageCards.length} on P.${card.pageNumber})`
+                : ` (${indexOnPage + 1}. von ${sortedPageCards.length} auf S.${card.pageNumber})`
               : ''}
           </span>
-          <span className="song-pos-label-tag">{card.label}</span>
+          <span className="song-pos-label-tag">{displayCardLabel(card.label, lang)}</span>
         </div>
 
         <div className="song-pos-track-row">
-          <div className="song-overall-track" title={`${songProgressPct}% im gesamten Lied`}>
+          <div
+            className="song-overall-track"
+            title={
+              isEn
+                ? `${songProgressPct}% through the piece`
+                : `${songProgressPct}% im gesamten Lied`
+            }
+          >
             <div
               className="song-overall-marker"
               style={{
@@ -163,7 +182,7 @@ const SongPositionHeader: React.FC<SongPositionHeaderProps> = ({
             className="context-peek-btn"
             onClick={onOpenFullContext}
           >
-            <MapPin size={12} /> Umfeld
+            <MapPin size={12} /> {isEn ? 'Context' : 'Umfeld'}
           </button>
         </div>
       </div>
@@ -175,6 +194,7 @@ interface FullContextModalProps {
   card: StudyCard;
   hiddenBars: DetectedBarBox[];
   revealed: boolean;
+  inverted: boolean;
   docCache: Map<string, PDFDocumentProxy>;
   onClose: () => void;
 }
@@ -183,9 +203,11 @@ const FullContextModal: React.FC<FullContextModalProps> = ({
   card,
   hiddenBars,
   revealed,
+  inverted,
   docCache,
   onClose,
 }) => {
+  const { isEn } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [size, setSize] = useState<{ w: number; h: number }>({ w: 320, h: 452 });
 
@@ -237,22 +259,26 @@ const FullContextModal: React.FC<FullContextModalProps> = ({
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card context-modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header-row">
-          <h2>Position auf Seite {card.pageNumber}</h2>
+          <h2>
+            {isEn ? `Position on Page ${card.pageNumber}` : `Position auf Seite ${card.pageNumber}`}
+          </h2>
           <button type="button" className="icon-btn" onClick={onClose}>
             <X size={18} />
           </button>
         </div>
         <p className="context-modal-hint">
-          Gelb markiert ist dein aktueller Lern-Ausschnitt (verdeckte Takte bleiben ausgeblendet):
+          {isEn
+            ? 'Highlighted in amber is your current study snippet (hidden bars remain masked):'
+            : 'Gelb markiert ist dein aktueller Lern-Ausschnitt (verdeckte Takte bleiben ausgeblendet):'}
         </p>
 
         <div className="context-page-stage">
           <div className="context-page-wrap" style={{ width: size.w, height: size.h }}>
             <canvas
               ref={canvasRef}
+              className={`context-page-canvas ${inverted ? 'inverted' : ''}`}
               style={{ width: size.w, height: size.h, display: 'block' }}
             />
-            {/* Highlight box of the snippet */}
             <div
               className="context-snippet-outline"
               style={{
@@ -288,6 +314,8 @@ interface SnippetCanvasProps {
   docCache: Map<string, PDFDocumentProxy>;
   barsCache: Map<string, DetectedBarBox[]>;
   revealed: boolean;
+  inverted: boolean;
+  onToggleInverted: () => void;
   onReveal: () => void;
   onBarsDetected: (bars: DetectedBarBox[]) => void;
   bars: DetectedBarBox[];
@@ -298,10 +326,13 @@ const SnippetCanvas: React.FC<SnippetCanvasProps> = ({
   docCache,
   barsCache,
   revealed,
+  inverted,
+  onToggleInverted,
   onReveal,
   onBarsDetected,
   bars,
 }) => {
+  const { isEn } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [loading, setLoading] = useState(true);
@@ -310,7 +341,6 @@ const SnippetCanvas: React.FC<SnippetCanvasProps> = ({
     width: 300,
     height: 120,
   });
-  // Fractional vertical bounds [top, height] of the active target card.rect inside the context window
   const [activeBandFrac, setActiveBandFrac] = useState<{ top: number; height: number }>({
     top: 0,
     height: 1,
@@ -333,7 +363,6 @@ const SnippetCanvas: React.FC<SnippetCanvasProps> = ({
       const page = await doc.getPage(Math.min(card.pageNumber, doc.numPages));
       const baseVp = page.getViewport({ scale: 1 });
 
-      // Include ~1 previous line above (dimmed as lead-in context!) and ~half a line below
       const padAbove = Math.min(card.rect.y, Math.max(0.055, card.rect.h * 1.15));
       const padBelow = Math.min(
         1 - (card.rect.y + card.rect.h),
@@ -357,7 +386,6 @@ const SnippetCanvas: React.FC<SnippetCanvasProps> = ({
 
       const cssScale = Math.min(targetRenderWidth / cropUnscaledW, 3.2);
 
-      // Strict aspect-ratio preservation: NEVER clamp height independently of width!
       const displayW = Math.round(cropUnscaledW * cssScale);
       const displayH = Math.round(cropUnscaledH * cssScale);
       setCssSize({ width: displayW, height: displayH });
@@ -391,8 +419,6 @@ const SnippetCanvas: React.FC<SnippetCanvasProps> = ({
       ctx.fillRect(0, 0, sw, sh);
       ctx.drawImage(offscreen, sx, sy, sw, sh, 0, 0, sw, sh);
 
-      // Run barline detection at high resolution (>= 1250px page width) independent of phone screen size,
-      // and cache per card.id so zoom/resize is instant and 100% consistent!
       const cached = barsCache.get(card.id);
       if (cached) {
         onBarsDetected(cached);
@@ -410,8 +436,14 @@ const SnippetCanvas: React.FC<SnippetCanvasProps> = ({
 
           const hx = Math.max(0, Math.round(card.rect.x * hiCanvas.width));
           const hy = Math.max(0, Math.round(card.rect.y * hiCanvas.height));
-          const hw = Math.max(20, Math.min(hiCanvas.width - hx, Math.round(card.rect.w * hiCanvas.width)));
-          const hh = Math.max(16, Math.min(hiCanvas.height - hy, Math.round(card.rect.h * hiCanvas.height)));
+          const hw = Math.max(
+            20,
+            Math.min(hiCanvas.width - hx, Math.round(card.rect.w * hiCanvas.width))
+          );
+          const hh = Math.max(
+            16,
+            Math.min(hiCanvas.height - hy, Math.round(card.rect.h * hiCanvas.height))
+          );
           const bandImg = hiCtx.getImageData(hx, hy, hw, hh);
           const rgba = bandImg.data;
           const bandGray = new Uint8Array(hw * hh);
@@ -446,16 +478,32 @@ const SnippetCanvas: React.FC<SnippetCanvasProps> = ({
     <div className="snippet-outer">
       <div className="snippet-stage-controls">
         <span className="context-inline-legend">
-          Oben gedimmt: Übergang davor · Gelber Fokus: Deine Zeile
+          {isEn
+            ? 'Dimmed above: lead-in · Amber focus: your line'
+            : 'Oben gedimmt: Übergang davor · Gelber Fokus: Deine Zeile'}
         </span>
-        <button
-          type="button"
-          className={`snippet-zoom-btn ${zoomed ? 'active' : ''}`}
-          onClick={() => setZoomed((z) => !z)}
-        >
-          {zoomed ? <ZoomOut size={13} /> : <ZoomIn size={13} />}
-          <span>{zoomed ? 'Einpassen' : '1,6× Lupe'}</span>
-        </button>
+        <div style={{ display: 'inline-flex', gap: '6px', flexShrink: 0 }}>
+          <button
+            type="button"
+            className={`snippet-zoom-btn ${inverted ? 'active' : ''}`}
+            onClick={onToggleInverted}
+            title={
+              isEn
+                ? 'Invert sheet colors (dark mode)'
+                : 'Notenblatt invertieren (dunkler Modus)'
+            }
+          >
+            <Moon size={13} />
+          </button>
+          <button
+            type="button"
+            className={`snippet-zoom-btn ${zoomed ? 'active' : ''}`}
+            onClick={() => setZoomed((z) => !z)}
+          >
+            {zoomed ? <ZoomOut size={13} /> : <ZoomIn size={13} />}
+            <span>{zoomed ? (isEn ? 'Fit' : 'Einpassen') : isEn ? '1.6× Zoom' : '1,6× Lupe'}</span>
+          </button>
+        </div>
       </div>
 
       <div className={`snippet-stage ${zoomed ? 'is-zoomed' : ''}`} ref={containerRef}>
@@ -472,13 +520,16 @@ const SnippetCanvas: React.FC<SnippetCanvasProps> = ({
         >
           <canvas
             ref={canvasRef}
-            className="snippet-canvas"
+            className={`snippet-canvas ${inverted ? 'inverted' : ''}`}
             style={{ width: '100%', height: '100%' }}
           />
 
-          {loading && <div className="snippet-loading">Noten werden geladen…</div>}
+          {loading && (
+            <div className="snippet-loading">
+              {isEn ? 'Loading sheet music…' : 'Noten werden geladen…'}
+            </div>
+          )}
 
-          {/* Dimmed Lead-in Context Veil Above Active Line */}
           {!loading && activeBandFrac.top > 0.01 && (
             <div
               className="snippet-context-veil top-veil"
@@ -489,7 +540,6 @@ const SnippetCanvas: React.FC<SnippetCanvasProps> = ({
             />
           )}
 
-          {/* Dimmed Context Veil Below Active Line */}
           {!loading && bottomVeilTop < 0.99 && (
             <div
               className="snippet-context-veil bottom-veil"
@@ -500,7 +550,6 @@ const SnippetCanvas: React.FC<SnippetCanvasProps> = ({
             />
           )}
 
-          {/* Active Target Band Frame + Bar Masks */}
           {!loading && (
             <div
               className="snippet-active-band"
@@ -521,7 +570,9 @@ const SnippetCanvas: React.FC<SnippetCanvasProps> = ({
                       height: `${bar.h * 100}%`,
                     }}
                   >
-                    <span className="bar-mask-label">T.{bar.barIndex}</span>
+                    <span className="bar-mask-label">
+                      {isEn ? `B.${bar.barIndex}` : `T.${bar.barIndex}`}
+                    </span>
                   </div>
                 ))}
 
@@ -569,15 +620,14 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
   onDeleteCardsForScore,
   onOpenScoreInCropMode,
 }) => {
+  const { lang, isEn } = useI18n();
   const [filterScope, setFilterScope] = useState<string>('all');
 
-  // Auto-slice / smart staff detection state
   const [genScoreId, setGenScoreId] = useState<string>('');
   const [genMode, setGenMode] = useState<string>('staff-1');
   const [genBusy, setGenBusy] = useState(false);
   const [genNotice, setGenNotice] = useState<string | null>(null);
 
-  // Active review session state
   const [sessionQueue, setSessionQueue] = useState<StudyCard[]>([]);
   const [sessionActive, setSessionActive] = useState(false);
   const [sessionCompletedCount, setSessionCompletedCount] = useState(0);
@@ -585,6 +635,13 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
   const [revealed, setRevealed] = useState(false);
   const [currentBars, setCurrentBars] = useState<DetectedBarBox[]>([]);
   const [showFullContext, setShowFullContext] = useState(false);
+  const [sheetTheme, setSheetTheme] = useState<SheetTheme>(loadSheetTheme);
+
+  const toggleInverted = () => {
+    const next: SheetTheme = sheetTheme === 'inverted' ? 'light' : 'inverted';
+    setSheetTheme(next);
+    saveSheetTheme(next);
+  };
 
   const docCacheRef = useRef<Map<string, PDFDocumentProxy>>(new Map());
   const barsCacheRef = useRef<Map<string, DetectedBarBox[]>>(new Map());
@@ -645,7 +702,6 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
 
   const startSession = (cardsToPractice: StudyCard[]) => {
     if (cardsToPractice.length === 0) return;
-    // Sort naturally by piece & page position at start so musical context flows logically
     const ordered = [...cardsToPractice].sort(
       (a, b) =>
         a.scoreId.localeCompare(b.scoreId) ||
@@ -658,6 +714,7 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
     setRevealed(false);
     setCurrentBars([]);
     setShowFullContext(false);
+    setSheetTheme(loadSheetTheme());
     setSessionActive(true);
 
     const firstScore = scoresMap.get(ordered[0].scoreId);
@@ -672,7 +729,6 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
   const currentStage = currentCard ? Math.min(totalBars, currentCard.stage ?? 0) : 0;
   const isStageZero = currentStage === 0;
 
-  // Foot pedal / Spacebar reveals hidden bars
   useEffect(() => {
     if (!sessionActive || !currentCard) return;
     const onKey = (e: KeyboardEvent) => {
@@ -698,7 +754,6 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
 
     const remaining = sessionQueue.slice(1);
     if (requeueInSession) {
-      // Insert a couple cards later (or immediately if queue is short) so you build 0->1->2->3->all bars!
       const insertAt = Math.min(remaining.length, 2);
       remaining.splice(insertAt, 0, updatedCard);
     } else {
@@ -724,12 +779,10 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
     const score = scoresMap.get(genScoreId);
     if (!score) return;
     const existing = cardsByScore.get(score.id) ?? [];
-    if (
-      existing.length > 0 &&
-      !window.confirm(
-        `Für „${score.title}“ existieren bereits ${existing.length} Ausschnitte. Sollen die neuen Ausschnitte zusätzlich angelegt werden?`
-      )
-    ) {
+    const confirmMsg = isEn
+      ? `${existing.length} snippets already exist for “${score.title}”. Add the new snippets in addition?`
+      : `Für „${score.title}“ existieren bereits ${existing.length} Ausschnitte. Sollen die neuen Ausschnitte zusätzlich angelegt werden?`;
+    if (existing.length > 0 && !window.confirm(confirmMsg)) {
       return;
     }
     setGenBusy(true);
@@ -739,20 +792,26 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
         const linesPerCard = Number(genMode.slice(6)) || 1;
         const buffer = await getScorePdfData(score.id);
         if (!buffer) {
-          throw new Error('PDF-Daten nicht gefunden.');
+          throw new Error(isEn ? 'PDF data not found.' : 'PDF-Daten nicht gefunden.');
         }
         const res = await detectScoreStaffCards(score.id, buffer, linesPerCard);
         await onAddCardsBatch(res.cards);
         setGenNotice(
           res.usedFallback
-            ? `Keine 5-Linien-Systeme gefunden – ${res.cards.length} Abschnitte erstellt.`
-            : `${res.detectedStaffCount} Notenzeilen erkannt → ${res.cards.length} Lernkarten angelegt!`
+            ? isEn
+              ? `No 5-line staves found – created ${res.cards.length} sections.`
+              : `Keine 5-Linien-Systeme gefunden – ${res.cards.length} Abschnitte erstellt.`
+            : isEn
+              ? `${res.detectedStaffCount} staves detected → ${res.cards.length} study cards created!`
+              : `${res.detectedStaffCount} Notenzeilen erkannt → ${res.cards.length} Lernkarten angelegt!`
         );
       } else {
         const slicesPerPage = Number(genMode.slice(5)) || 3;
         const created = buildAutoSectionCards(score.id, score.pageCount, slicesPerPage);
         await onAddCardsBatch(created);
-        setGenNotice(`${created.length} Abschnitte erstellt!`);
+        setGenNotice(
+          isEn ? `Created ${created.length} sections!` : `${created.length} Abschnitte erstellt!`
+        );
       }
       window.setTimeout(() => setGenNotice(null), 4000);
     } finally {
@@ -769,10 +828,19 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
             <div className="empty-icon-circle">
               <CheckCircle2 size={38} />
             </div>
-            <h2>Stark! Lernsession geschafft</h2>
+            <h2>{isEn ? 'Awesome! Session Complete' : 'Stark! Lernsession geschafft'}</h2>
             <p>
-              Du hast <strong>{sessionCompletedCount}</strong>{' '}
-              {sessionCompletedCount === 1 ? 'Ausschnitt' : 'Ausschnitte'} komplett bis zum Auswendigspielen gemeistert. Der Spaced-Repetition-Planer holt sie genau im richtigen Abstand wieder hervor!
+              {isEn ? (
+                <>
+                  You mastered <strong>{sessionCompletedCount}</strong>{' '}
+                  {sessionCompletedCount === 1 ? 'snippet' : 'snippets'} all the way to full memory recall. Your spaced-repetition schedule will bring them back at the ideal interval!
+                </>
+              ) : (
+                <>
+                  Du hast <strong>{sessionCompletedCount}</strong>{' '}
+                  {sessionCompletedCount === 1 ? 'Ausschnitt' : 'Ausschnitte'} komplett bis zum Auswendigspielen gemeistert. Der Spaced-Repetition-Planer holt sie genau im richtigen Abstand wieder hervor!
+                </>
+              )}
             </p>
             <button
               type="button"
@@ -782,7 +850,7 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                 setSessionFinished(false);
               }}
             >
-              Zurück zur Übersicht
+              {isEn ? 'Back to Overview' : 'Zurück zur Übersicht'}
             </button>
           </div>
         </div>
@@ -796,10 +864,16 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
 
     const stageInstruction =
       currentStage === 0
-        ? 'Stufe 0: Spiele den Abschnitt mit allen Noten durch & präge ihn dir ein'
+        ? isEn
+          ? 'Stage 0: Play through with all notes visible & absorb the line'
+          : 'Stufe 0: Spiele den Abschnitt mit allen Noten durch & präge ihn dir ein'
         : currentStage >= totalBars
-          ? `Meisterstufe: Alle ${totalBars} Takte auswendig spielen!`
-          : `Stufe ${currentStage}/${totalBars}: ${currentStage} ${currentStage === 1 ? 'Takt' : 'Takte'} auswendig ergänzen`;
+          ? isEn
+            ? `Master Stage: Play all ${totalBars} bars from memory!`
+            : `Meisterstufe: Alle ${totalBars} Takte auswendig spielen!`
+          : isEn
+            ? `Stage ${currentStage}/${totalBars}: Complete ${currentStage} ${currentStage === 1 ? 'bar' : 'bars'} from memory`
+            : `Stufe ${currentStage}/${totalBars}: ${currentStage} ${currentStage === 1 ? 'Takt' : 'Takte'} auswendig ergänzen`;
 
     return (
       <div className="view-container narrow srs-session-container">
@@ -809,12 +883,14 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
             className="btn-ghost btn-sm"
             onClick={() => setSessionActive(false)}
           >
-            ✕ Beenden
+            ✕ {isEn ? 'Exit' : 'Beenden'}
           </button>
 
           <div className="srs-progress-info">
             <span>
-              {sessionCompletedCount} fertig · {sessionQueue.length} offen
+              {isEn
+                ? `${sessionCompletedCount} done · ${sessionQueue.length} left`
+                : `${sessionCompletedCount} fertig · ${sessionQueue.length} offen`}
             </span>
             <div className="srs-progress-track">
               <div className="srs-progress-fill" style={{ width: `${progressPct}%` }} />
@@ -823,7 +899,6 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
         </div>
 
         <div className="srs-flashcard">
-          {/* Song Position Reference (Mini-Map + Progress in Piece + Context Modal Trigger) */}
           <SongPositionHeader
             card={currentCard}
             score={currentCardScore}
@@ -832,7 +907,6 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
             onOpenFullContext={() => setShowFullContext(true)}
           />
 
-          {/* Difficulty Stage Banner */}
           <div className="srs-stage-banner">
             <span className="stage-dots" aria-hidden="true">
               {Array.from({ length: totalBars }).map((_, i) => (
@@ -850,6 +924,8 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
             docCache={docCacheRef.current}
             barsCache={barsCacheRef.current}
             revealed={revealed || isStageZero}
+            inverted={sheetTheme === 'inverted'}
+            onToggleInverted={toggleInverted}
             onReveal={() => setRevealed(true)}
             onBarsDetected={setCurrentBars}
             bars={currentBars}
@@ -865,8 +941,12 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                 <Eye size={19} />
                 <span>
                   {currentStage === 1
-                    ? 'Verdeckten Takt aufdecken'
-                    : `Verdeckte ${currentStage} Takte aufdecken`}
+                    ? isEn
+                      ? 'Reveal hidden bar'
+                      : 'Verdeckten Takt aufdecken'
+                    : isEn
+                      ? `Reveal ${currentStage} hidden bars`
+                      : `Verdeckte ${currentStage} Takte aufdecken`}
                 </span>
               </button>
             ) : (
@@ -876,32 +956,40 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                   className="srs-rate-btn rate-again"
                   onClick={() => void handleRate('again')}
                 >
-                  <strong>Nochmal</strong>
-                  <span>{formatRatingSublabel(currentCard, 'again', totalBars)}</span>
+                  <strong>{isEn ? 'Again' : 'Nochmal'}</strong>
+                  <span>{formatRatingSublabel(currentCard, 'again', totalBars, lang)}</span>
                 </button>
                 <button
                   type="button"
                   className="srs-rate-btn rate-hard"
                   onClick={() => void handleRate('hard')}
                 >
-                  <strong>Schwer</strong>
-                  <span>{formatRatingSublabel(currentCard, 'hard', totalBars)}</span>
+                  <strong>{isEn ? 'Hard' : 'Schwer'}</strong>
+                  <span>{formatRatingSublabel(currentCard, 'hard', totalBars, lang)}</span>
                 </button>
                 <button
                   type="button"
                   className="srs-rate-btn rate-good"
                   onClick={() => void handleRate('good')}
                 >
-                  <strong>{isStageZero ? 'Sitzt → Weiter' : 'Gut'}</strong>
-                  <span>{formatRatingSublabel(currentCard, 'good', totalBars)}</span>
+                  <strong>
+                    {isStageZero
+                      ? isEn
+                        ? 'Got it → Next'
+                        : 'Sitzt → Weiter'
+                      : isEn
+                        ? 'Good'
+                        : 'Gut'}
+                  </strong>
+                  <span>{formatRatingSublabel(currentCard, 'good', totalBars, lang)}</span>
                 </button>
                 <button
                   type="button"
                   className="srs-rate-btn rate-easy"
                   onClick={() => void handleRate('easy')}
                 >
-                  <strong>Leicht</strong>
-                  <span>{formatRatingSublabel(currentCard, 'easy', totalBars)}</span>
+                  <strong>{isEn ? 'Easy' : 'Leicht'}</strong>
+                  <span>{formatRatingSublabel(currentCard, 'easy', totalBars, lang)}</span>
                 </button>
               </div>
             )}
@@ -913,6 +1001,7 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
             card={currentCard}
             hiddenBars={hiddenBarsList}
             revealed={revealed || isStageZero}
+            inverted={sheetTheme === 'inverted'}
             docCache={docCacheRef.current}
             onClose={() => setShowFullContext(false)}
           />
@@ -926,9 +1015,11 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
     <div className="view-container">
       <div className="section-header">
         <div>
-          <h1>Auswendig-Trainer</h1>
+          <h1>{isEn ? 'Memorization Trainer' : 'Auswendig-Trainer'}</h1>
           <p className="section-subtitle">
-            Steigende Schwierigkeit: Erst mit Noten einprägen, dann Takt für Takt ausblenden
+            {isEn
+              ? 'Progressive difficulty: absorb with full sheet music first, then hide bar by bar'
+              : 'Steigende Schwierigkeit: Erst mit Noten einprägen, dann Takt für Takt ausblenden'}
           </p>
         </div>
       </div>
@@ -939,21 +1030,21 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
           <Flame size={20} />
           <div>
             <strong>{dueCards.length}</strong>
-            <span>Heute fällig</span>
+            <span>{isEn ? 'Due today' : 'Heute fällig'}</span>
           </div>
         </div>
         <div className="srs-stat-card success">
           <CheckCircle2 size={20} />
           <div>
             <strong>{masteredCount}</strong>
-            <span>Auswendig (3+ T.)</span>
+            <span>{isEn ? 'Memorized (3d+)' : 'Auswendig (3+ T.)'}</span>
           </div>
         </div>
         <div className="srs-stat-card">
           <Layers size={20} />
           <div>
             <strong>{studyCards.length}</strong>
-            <span>Ausschnitte</span>
+            <span>{isEn ? 'Snippets' : 'Ausschnitte'}</span>
           </div>
         </div>
       </div>
@@ -961,16 +1052,20 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
       <div className="srs-dashboard-columns">
         {/* Left: Start Practice Card */}
         <section className="srs-panel">
-          <h2>Lernsession starten</h2>
+          <h2>{isEn ? 'Start Study Session' : 'Lernsession starten'}</h2>
 
           <div className="modal-form">
             <label>
-              <span>Was möchtest du üben?</span>
+              <span>{isEn ? 'What would you like to practice?' : 'Was möchtest du üben?'}</span>
               <select
                 value={filterScope}
                 onChange={(e) => setFilterScope(e.target.value)}
               >
-                <option value="all">Alle Lieder ({studyCards.length} Karten)</option>
+                <option value="all">
+                  {isEn
+                    ? `All pieces (${studyCards.length} cards)`
+                    : `Alle Lieder (${studyCards.length} Karten)`}
+                </option>
                 {setlists.length > 0 && (
                   <optgroup label="Setlists">
                     {setlists.map((sl) => (
@@ -981,7 +1076,7 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                   </optgroup>
                 )}
                 {scores.length > 0 && (
-                  <optgroup label="Einzelne Lieder">
+                  <optgroup label={isEn ? 'Individual Pieces' : 'Einzelne Lieder'}>
                     {scores.map((s) => {
                       const cnt = cardsByScore.get(s.id)?.length ?? 0;
                       return (
@@ -996,7 +1091,16 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
             </label>
 
             <p className="srs-how-it-works">
-              Jeder Ausschnitt startet komplett sichtbar (<strong>Stufe 0</strong>) und blendet bei jedem Erfolg <strong>1 Takt mehr</strong> aus (1 → 2 → 3 → alle Takte), bis die Stelle komplett im Kopf sitzt.
+              {isEn ? (
+                <>
+                  Every snippet starts fully visible (<strong>Stage 0</strong>) and masks{' '}
+                  <strong>+1 bar</strong> on each pass (1 → 2 → 3 → all bars) until you know the passage by heart.
+                </>
+              ) : (
+                <>
+                  Jeder Ausschnitt startet komplett sichtbar (<strong>Stufe 0</strong>) und blendet bei jedem Erfolg <strong>1 Takt mehr</strong> aus (1 → 2 → 3 → alle Takte), bis die Stelle komplett im Kopf sitzt.
+                </>
+              )}
             </p>
 
             <div className="srs-start-buttons">
@@ -1007,7 +1111,11 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                 onClick={() => startSession(dueCards)}
               >
                 <Play size={18} fill="currentColor" />
-                <span>Fällige Karten üben ({dueCards.length})</span>
+                <span>
+                  {isEn
+                    ? `Practice due cards (${dueCards.length})`
+                    : `Fällige Karten üben (${dueCards.length})`}
+                </span>
               </button>
 
               <button
@@ -1017,7 +1125,11 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                 onClick={() => startSession(scopedCards)}
               >
                 <RotateCcw size={17} />
-                <span>Alle {scopedCards.length} Karten durchgehen</span>
+                <span>
+                  {isEn
+                    ? `Review all ${scopedCards.length} cards`
+                    : `Alle ${scopedCards.length} Karten durchgehen`}
+                </span>
               </button>
             </div>
           </div>
@@ -1025,43 +1137,63 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
 
         {/* Right: Create Snippets */}
         <section className="srs-panel">
-          <h2>Lied-Ausschnitte anlegen</h2>
+          <h2>{isEn ? 'Create Score Snippets' : 'Lied-Ausschnitte anlegen'}</h2>
 
           {scores.length === 0 ? (
             <p className="empty-hint">
-              Importiere zuerst ein Noten-PDF im Reiter „Archiv“, um Lern-Ausschnitte zu erstellen.
+              {isEn
+                ? 'Import a sheet music PDF in the “Library” tab first to create study snippets.'
+                : 'Importiere zuerst ein Noten-PDF im Reiter „Archiv“, um Lern-Ausschnitte zu erstellen.'}
             </p>
           ) : (
             <div className="modal-form">
               <label>
-                <span>Musikstück</span>
+                <span>{isEn ? 'Piece' : 'Musikstück'}</span>
                 <select
                   value={genScoreId}
                   onChange={(e) => setGenScoreId(e.target.value)}
                 >
                   {scores.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.title} ({s.pageCount} S.)
+                      {s.title} ({s.pageCount} {isEn ? 'p.' : 'S.'})
                     </option>
                   ))}
                 </select>
               </label>
 
               <label>
-                <span>Aufteilung</span>
+                <span>{isEn ? 'Splitting Mode' : 'Aufteilung'}</span>
                 <select
                   value={genMode}
                   onChange={(e) => setGenMode(e.target.value)}
                 >
-                  <optgroup label="Notenzeilen-Erkennung (empfohlen)">
-                    <option value="staff-1">1 Notenzeile pro Karte</option>
-                    <option value="staff-2">Je 2 Notenzeilen pro Karte</option>
-                    <option value="staff-3">Je 3 Notenzeilen pro Karte</option>
+                  <optgroup
+                    label={
+                      isEn
+                        ? 'Automatic Staff Detection (recommended)'
+                        : 'Notenzeilen-Erkennung (empfohlen)'
+                    }
+                  >
+                    <option value="staff-1">
+                      {isEn ? '1 staff line per card' : '1 Notenzeile pro Karte'}
+                    </option>
+                    <option value="staff-2">
+                      {isEn ? '2 staff lines per card' : 'Je 2 Notenzeilen pro Karte'}
+                    </option>
+                    <option value="staff-3">
+                      {isEn ? '3 staff lines per card' : 'Je 3 Notenzeilen pro Karte'}
+                    </option>
                   </optgroup>
-                  <optgroup label="Festes Raster">
-                    <option value="grid-2">2 Hälften pro Seite</option>
-                    <option value="grid-3">3 Streifen pro Seite</option>
-                    <option value="grid-4">4 Streifen pro Seite</option>
+                  <optgroup label={isEn ? 'Fixed Grid' : 'Festes Raster'}>
+                    <option value="grid-2">
+                      {isEn ? '2 halves per page' : '2 Hälften pro Seite'}
+                    </option>
+                    <option value="grid-3">
+                      {isEn ? '3 strips per page' : '3 Streifen pro Seite'}
+                    </option>
+                    <option value="grid-4">
+                      {isEn ? '4 strips per page' : '4 Streifen pro Seite'}
+                    </option>
                   </optgroup>
                 </select>
               </label>
@@ -1076,10 +1208,16 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                   <Wand2 size={17} />
                   <span>
                     {genBusy
-                      ? 'Erkenne Notenlinien…'
+                      ? isEn
+                        ? 'Detecting staves…'
+                        : 'Erkenne Notenlinien…'
                       : genMode.startsWith('staff-')
-                        ? 'Notenzeilen automatisch erkennen'
-                        : 'In Streifen teilen'}
+                        ? isEn
+                          ? 'Auto-detect staff lines'
+                          : 'Notenzeilen automatisch erkennen'
+                        : isEn
+                          ? 'Split into strips'
+                          : 'In Streifen teilen'}
                   </span>
                 </button>
 
@@ -1095,7 +1233,9 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                   }}
                 >
                   <Scissors size={17} />
-                  <span>Im PDF per Rahmen ausschneiden</span>
+                  <span>
+                    {isEn ? 'Crop manually inside PDF' : 'Im PDF per Rahmen ausschneiden'}
+                  </span>
                 </button>
               </div>
             </div>
@@ -1106,7 +1246,11 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
       {/* Existing Cards Grouped by Score */}
       {studyCards.length > 0 && (
         <section className="srs-cards-overview">
-          <h2>Deine Lern-Ausschnitte ({studyCards.length})</h2>
+          <h2>
+            {isEn
+              ? `Your Study Snippets (${studyCards.length})`
+              : `Deine Lern-Ausschnitte (${studyCards.length})`}
+          </h2>
           <div className="srs-score-groups">
             {Array.from(cardsByScore.entries()).map(([scoreId, cards]) => {
               const score = scoresMap.get(scoreId);
@@ -1118,8 +1262,14 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                     <div className="srs-group-title-wrap">
                       <strong>{score.title}</strong>
                       <span>
-                        {cards.length} Ausschnitte ·{' '}
-                        {scoreDue > 0 ? `${scoreDue} fällig` : 'Aktuell'}
+                        {cards.length} {isEn ? 'snippets' : 'Ausschnitte'} ·{' '}
+                        {scoreDue > 0
+                          ? isEn
+                            ? `${scoreDue} due`
+                            : `${scoreDue} fällig`
+                          : isEn
+                            ? 'Up to date'
+                            : 'Aktuell'}
                       </span>
                     </div>
                     <div className="srs-group-actions">
@@ -1128,26 +1278,29 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                         className="btn-secondary btn-sm"
                         onClick={() => startSession(cards)}
                       >
-                        <Play size={14} fill="currentColor" /> Üben
+                        <Play size={14} fill="currentColor" /> {isEn ? 'Practice' : 'Üben'}
                       </button>
                       <button
                         type="button"
                         className="btn-ghost btn-sm"
                         onClick={() => onOpenScoreInCropMode(score)}
-                        title="Im PDF bearbeiten"
+                        title={isEn ? 'Edit snippets in PDF' : 'Im PDF bearbeiten'}
                       >
                         <Scissors size={14} />
                       </button>
                       <button
                         type="button"
                         className="icon-mini-btn danger"
-                        title="Alle Lernkarten dieses Lieds löschen"
+                        title={
+                          isEn
+                            ? 'Delete all study cards for this piece'
+                            : 'Alle Lernkarten dieses Lieds löschen'
+                        }
                         onClick={() => {
-                          if (
-                            window.confirm(
-                              `Alle ${cards.length} Lern-Ausschnitte für „${score.title}“ löschen?`
-                            )
-                          ) {
+                          const msg = isEn
+                            ? `Delete all ${cards.length} study snippets for “${score.title}”?`
+                            : `Alle ${cards.length} Lern-Ausschnitte für „${score.title}“ löschen?`;
+                          if (window.confirm(msg)) {
                             void onDeleteCardsForScore(score.id);
                           }
                         }}
@@ -1165,14 +1318,20 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                           key={c.id}
                           className={`srs-card-pill ${c.dueAt <= now ? 'is-due' : ''}`}
                         >
-                          <span className="srs-pill-label">{c.label}</span>
-                          <span className="srs-pill-stage">Stufe {st}</span>
-                          <span className="srs-pill-due">{formatDueRelative(c.dueAt)}</span>
+                          <span className="srs-pill-label">
+                            {displayCardLabel(c.label, lang)}
+                          </span>
+                          <span className="srs-pill-stage">
+                            {isEn ? `Stage ${st}` : `Stufe ${st}`}
+                          </span>
+                          <span className="srs-pill-due">
+                            {formatDueRelative(c.dueAt, lang)}
+                          </span>
                           <button
                             type="button"
                             className="srs-pill-del"
                             onClick={() => void onDeleteCard(c.id)}
-                            title="Ausschnitt löschen"
+                            title={isEn ? 'Delete snippet' : 'Ausschnitt löschen'}
                           >
                             ✕
                           </button>
@@ -1191,7 +1350,15 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
         <div className="srs-tip-banner">
           <Sparkles size={20} />
           <span>
-            Wähle oben rechts ein Lied aus und tippe auf <strong>„Notenzeilen automatisch erkennen“</strong> – beim Üben verschwindet dann Schritt für Schritt immer ein weiterer Takt!
+            {isEn ? (
+              <>
+                Pick a piece on the right and tap <strong>“Auto-detect staff lines”</strong> – during practice, one additional bar will be hidden step by step!
+              </>
+            ) : (
+              <>
+                Wähle oben rechts ein Lied aus und tippe auf <strong>„Notenzeilen automatisch erkennen“</strong> – beim Üben verschwindet dann Schritt für Schritt immer ein weiterer Takt!
+              </>
+            )}
           </span>
         </div>
       )}

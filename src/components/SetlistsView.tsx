@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { ScoreMeta, Setlist, SetlistItem } from '../types';
 import { createId } from '../utils/id';
+import { displayCategoryName, useI18n } from '../i18n';
 
 interface SetlistsViewProps {
   setlists: Setlist[];
@@ -30,6 +31,9 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
   onDeleteSetlist,
   onStartSetlist,
 }) => {
+  const { lang, isEn } = useI18n();
+  const dateLocale = isEn ? 'en-GB' : 'de-DE';
+
   const [selectedId, setSelectedId] = useState<string | null>(
     () => setlists[0]?.id ?? null
   );
@@ -119,9 +123,11 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
     <div className="view-container">
       <div className="section-header">
         <div>
-          <h1>Setlists & Auftrittsmappen</h1>
+          <h1>{isEn ? 'Setlists & Performance Folders' : 'Setlists & Auftrittsmappen'}</h1>
           <p className="section-subtitle">
-            Stelle Programme für Konzerte, Festzüge oder Proben zusammen und blättere nahtlos durch alle Stücke
+            {isEn
+              ? 'Assemble programs for concerts, parades, or rehearsals and turn pages seamlessly from piece to piece'
+              : 'Stelle Programme für Konzerte, Festzüge oder Proben zusammen und blättere nahtlos durch alle Stücke'}
           </p>
         </div>
 
@@ -131,7 +137,7 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
           onClick={() => setShowCreateModal(true)}
         >
           <Plus size={18} />
-          <span>Neue Setlist</span>
+          <span>{isEn ? 'New Setlist' : 'Neue Setlist'}</span>
         </button>
       </div>
 
@@ -140,9 +146,11 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
           <div className="empty-icon-circle">
             <ListMusic size={36} />
           </div>
-          <h2>Noch keine Setlist erstellt</h2>
+          <h2>{isEn ? 'No setlists created yet' : 'Noch keine Setlist erstellt'}</h2>
           <p>
-            Lege z. B. eine Mappe für das „Frühjahrskonzert“, „Schützenfest“ oder die nächste „Musikprobe“ an, um deine PDFs in der richtigen Reihenfolge griffbereit zu haben.
+            {isEn
+              ? 'Create a folder for your “Spring Concert”, “Summer Festival”, or next rehearsal to keep all PDFs ready in playing order.'
+              : 'Lege z. B. eine Mappe für das „Frühjahrskonzert“, „Schützenfest“ oder die nächste „Musikprobe“ an, um deine PDFs in der richtigen Reihenfolge griffbereit zu haben.'}
           </p>
           <button
             type="button"
@@ -152,7 +160,7 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
               setShowCreateModal(true);
             }}
           >
-            <Plus size={18} /> Erste Setlist anlegen
+            <Plus size={18} /> {isEn ? 'Create first setlist' : 'Erste Setlist anlegen'}
           </button>
         </div>
       ) : (
@@ -175,7 +183,7 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
                   {sl.eventDate && (
                     <span className="setlist-date">
                       <Calendar size={13} />{' '}
-                      {new Date(sl.eventDate).toLocaleDateString('de-DE')}
+                      {new Date(sl.eventDate).toLocaleDateString(dateLocale)}
                     </span>
                   )}
                   {sl.description && (
@@ -195,8 +203,8 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
                   <div className="setlist-detail-meta">
                     {activeSetlist.eventDate && (
                       <span>
-                        Termin:{' '}
-                        {new Date(activeSetlist.eventDate).toLocaleDateString('de-DE')}
+                        {isEn ? 'Date:' : 'Termin:'}{' '}
+                        {new Date(activeSetlist.eventDate).toLocaleDateString(dateLocale)}
                       </span>
                     )}
                     {activeSetlist.description && (
@@ -211,7 +219,7 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
                     className="btn-secondary"
                     onClick={() => setShowAddPieceModal(true)}
                   >
-                    <Plus size={17} /> Stücke hinzufügen
+                    <Plus size={17} /> {isEn ? 'Add Pieces' : 'Stücke hinzufügen'}
                   </button>
                   <button
                     type="button"
@@ -219,18 +227,18 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
                     disabled={activeSetlist.items.length === 0}
                     onClick={() => onStartSetlist(activeSetlist, 0)}
                   >
-                    <Play size={17} fill="currentColor" /> Auftritt starten
+                    <Play size={17} fill="currentColor" />{' '}
+                    {isEn ? 'Start Performance' : 'Auftritt starten'}
                   </button>
                   <button
                     type="button"
                     className="icon-action-btn danger"
-                    title="Setlist löschen"
+                    title={isEn ? 'Delete setlist' : 'Setlist löschen'}
                     onClick={() => {
-                      if (
-                        window.confirm(
-                          `Setlist „${activeSetlist.name}“ löschen? (Die Noten-PDFs bleiben im Archiv erhalten.)`
-                        )
-                      ) {
+                      const msg = isEn
+                        ? `Delete setlist “${activeSetlist.name}”? (Your sheet music PDFs remain in the library.)`
+                        : `Setlist „${activeSetlist.name}“ löschen? (Die Noten-PDFs bleiben im Archiv erhalten.)`;
+                      if (window.confirm(msg)) {
                         onDeleteSetlist(activeSetlist.id);
                       }
                     }}
@@ -242,13 +250,18 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
 
               {activeSetlist.items.length === 0 ? (
                 <div className="setlist-empty-items">
-                  <p>Diese Setlist enthält noch keine Musikstücke.</p>
+                  <p>
+                    {isEn
+                      ? 'This setlist does not contain any pieces yet.'
+                      : 'Diese Setlist enthält noch keine Musikstücke.'}
+                  </p>
                   <button
                     type="button"
                     className="btn-secondary"
                     onClick={() => setShowAddPieceModal(true)}
                   >
-                    <Plus size={16} /> Jetzt Stücke aus dem Archiv wählen
+                    <Plus size={16} />{' '}
+                    {isEn ? 'Select pieces from library' : 'Jetzt Stücke aus dem Archiv wählen'}
                   </button>
                 </div>
               ) : (
@@ -272,7 +285,9 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
                           <div className="setlist-row-title">
                             <strong>{score.title}</strong>
                             {score.category && (
-                              <span className="score-category-tag">{score.category}</span>
+                              <span className="score-category-tag">
+                                {displayCategoryName(score.category, lang)}
+                              </span>
                             )}
                             {score.bpm && (
                               <span className="row-bpm-tag">♩ = {score.bpm}</span>
@@ -280,14 +295,23 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
                           </div>
                           <span className="setlist-row-sub">
                             {score.composer ? `${score.composer} · ` : ''}
-                            {score.pageCount} {score.pageCount === 1 ? 'Seite' : 'Seiten'}
+                            {score.pageCount}{' '}
+                            {isEn
+                              ? score.pageCount === 1
+                                ? 'page'
+                                : 'pages'
+                              : score.pageCount === 1
+                                ? 'Seite'
+                                : 'Seiten'}
                           </span>
                         </div>
 
                         <input
                           type="text"
                           className="setlist-note-input"
-                          placeholder="Notiz (z.B. Zugabe, ohne Wdh.)"
+                          placeholder={
+                            isEn ? 'Note (e.g. encore, no repeat)' : 'Notiz (z.B. Zugabe, ohne Wdh.)'
+                          }
                           value={item.note ?? ''}
                           onChange={(e) => updateItemNote(item.entryId, e.target.value)}
                         />
@@ -298,7 +322,7 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
                             className="icon-mini-btn"
                             disabled={idx === 0}
                             onClick={() => moveItem(idx, -1)}
-                            title="Nach oben"
+                            title={isEn ? 'Move up' : 'Nach oben'}
                           >
                             <ChevronUp size={16} />
                           </button>
@@ -307,7 +331,7 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
                             className="icon-mini-btn"
                             disabled={idx === activeSetlist.items.length - 1}
                             onClick={() => moveItem(idx, 1)}
-                            title="Nach unten"
+                            title={isEn ? 'Move down' : 'Nach unten'}
                           >
                             <ChevronDown size={16} />
                           </button>
@@ -315,7 +339,7 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
                             type="button"
                             className="icon-mini-btn danger"
                             onClick={() => removeItem(item.entryId)}
-                            title="Aus Setlist entfernen"
+                            title={isEn ? 'Remove from setlist' : 'Aus Setlist entfernen'}
                           >
                             <X size={16} />
                           </button>
@@ -334,22 +358,26 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
       {showCreateModal && (
         <div className="modal-backdrop" onClick={() => setShowCreateModal(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <h2>Neue Setlist erstellen</h2>
+            <h2>{isEn ? 'Create New Setlist' : 'Neue Setlist erstellen'}</h2>
             <form onSubmit={handleCreateSetlist} className="modal-form">
               <label>
-                <span>Name der Setlist</span>
+                <span>{isEn ? 'Setlist Name' : 'Name der Setlist'}</span>
                 <input
                   type="text"
                   required
                   autoFocus
-                  placeholder="z.B. Frühjahrskonzert 2027 oder Schützenfest"
+                  placeholder={
+                    isEn
+                      ? 'e.g. Spring Concert 2027 or Summer Parade'
+                      : 'z.B. Frühjahrskonzert 2027 oder Schützenfest'
+                  }
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                 />
               </label>
 
               <label>
-                <span>Datum (optional)</span>
+                <span>{isEn ? 'Date (optional)' : 'Datum (optional)'}</span>
                 <input
                   type="date"
                   value={newDate}
@@ -358,10 +386,12 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
               </label>
 
               <label>
-                <span>Beschreibung / Infos (optional)</span>
+                <span>{isEn ? 'Description / Notes (optional)' : 'Beschreibung / Infos (optional)'}</span>
                 <input
                   type="text"
-                  placeholder="z.B. Treffpunkt 18:30 Uhr in Uniform"
+                  placeholder={
+                    isEn ? 'e.g. Call time 6:30 PM in uniform' : 'z.B. Treffpunkt 18:30 Uhr in Uniform'
+                  }
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
                 />
@@ -373,10 +403,10 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
                   className="btn-ghost"
                   onClick={() => setShowCreateModal(false)}
                 >
-                  Abbrechen
+                  {isEn ? 'Cancel' : 'Abbrechen'}
                 </button>
                 <button type="submit" className="btn-primary">
-                  Erstellen
+                  {isEn ? 'Create' : 'Erstellen'}
                 </button>
               </div>
             </form>
@@ -389,7 +419,11 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
         <div className="modal-backdrop" onClick={() => setShowAddPieceModal(false)}>
           <div className="modal-card wide" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header-row">
-              <h2>Stücke zu „{activeSetlist.name}“ hinzufügen</h2>
+              <h2>
+                {isEn
+                  ? `Add pieces to “${activeSetlist.name}”`
+                  : `Stücke zu „${activeSetlist.name}“ hinzufügen`}
+              </h2>
               <button
                 type="button"
                 className="icon-btn"
@@ -401,7 +435,9 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
 
             {scores.length === 0 ? (
               <p className="empty-hint">
-                Importiere zuerst PDF-Noten im Reiter „Notenarchiv“.
+                {isEn
+                  ? 'Import sheet music PDFs in the “Library” tab first.'
+                  : 'Importiere zuerst PDF-Noten im Reiter „Notenarchiv“.'}
               </p>
             ) : (
               <>
@@ -409,7 +445,7 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
                   <Search size={16} />
                   <input
                     type="search"
-                    placeholder="Im Archiv suchen…"
+                    placeholder={isEn ? 'Search library…' : 'Im Archiv suchen…'}
                     value={pieceSearch}
                     onChange={(e) => setPieceSearch(e.target.value)}
                   />
@@ -425,7 +461,11 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
                         <div>
                           <strong>{s.title}</strong>
                           <span>
-                            {s.category || 'Ohne Kategorie'}
+                            {s.category
+                              ? displayCategoryName(s.category, lang)
+                              : isEn
+                                ? 'Uncategorized'
+                                : 'Ohne Kategorie'}
                             {s.composer ? ` · ${s.composer}` : ''}
                           </span>
                         </div>
@@ -436,8 +476,12 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
                         >
                           <Plus size={15} />
                           {countInList > 0
-                            ? `Nochmal (${countInList}× drin)`
-                            : 'Hinzufügen'}
+                            ? isEn
+                              ? `Add again (${countInList}×)`
+                              : `Nochmal (${countInList}× drin)`
+                            : isEn
+                              ? 'Add'
+                              : 'Hinzufügen'}
                         </button>
                       </div>
                     );
@@ -452,7 +496,7 @@ export const SetlistsView: React.FC<SetlistsViewProps> = ({
                 className="btn-primary"
                 onClick={() => setShowAddPieceModal(false)}
               >
-                Fertig
+                {isEn ? 'Done' : 'Fertig'}
               </button>
             </div>
           </div>

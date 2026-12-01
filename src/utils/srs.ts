@@ -1,4 +1,5 @@
 import { CropRect, SrsRating, StudyCard } from '../types';
+import { Language } from '../i18n';
 import { createId } from './id';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -203,44 +204,68 @@ export function applyProgressiveSrsReview(
 export function formatRatingSublabel(
   card: StudyCard,
   rating: SrsRating,
-  totalBars: number
+  totalBars: number,
+  lang: Language = 'de'
 ): string {
+  const isEn = lang === 'en';
   const maxStage = Math.max(1, totalBars);
   const currentStage = Math.min(maxStage, card.stage ?? 0);
 
   if (rating === 'again') {
-    return currentStage > 0 ? `${currentStage - 1} Takte weg` : 'Nochmal lesen';
+    if (currentStage > 0) {
+      return isEn ? `${currentStage - 1} hidden` : `${currentStage - 1} Takte weg`;
+    }
+    return isEn ? 'Read again' : 'Nochmal lesen';
   }
 
   if (rating === 'hard') {
-    if (currentStage < maxStage) return `Bleibt (${currentStage} weg)`;
-    return card.repetitions === 0 ? '12 Std.' : `${Math.max(1, Math.round(card.intervalDays * 1.2))} Tage`;
+    if (currentStage < maxStage) {
+      return isEn ? `Keep (${currentStage} hidden)` : `Bleibt (${currentStage} weg)`;
+    }
+    if (card.repetitions === 0) return isEn ? '12 hrs' : '12 Std.';
+    const d = Math.max(1, Math.round(card.intervalDays * 1.2));
+    return isEn ? `${d} days` : `${d} Tage`;
   }
 
   if (rating === 'good') {
     if (currentStage < maxStage) {
       const next = currentStage + 1;
-      return next === maxStage ? 'Alle Takte weg' : `${next} ${next === 1 ? 'Takt' : 'Takte'} weg`;
+      if (next === maxStage) {
+        return isEn ? 'All bars hidden' : 'Alle Takte weg';
+      }
+      return isEn
+        ? `${next} ${next === 1 ? 'bar' : 'bars'} hidden`
+        : `${next} ${next === 1 ? 'Takt' : 'Takte'} weg`;
     }
-    if (card.repetitions === 0) return '1 Tag';
-    if (card.repetitions === 1) return '3 Tage';
-    return `${Math.max(2, Math.round(card.intervalDays * card.easeFactor))} Tage`;
+    if (card.repetitions === 0) return isEn ? '1 day' : '1 Tag';
+    if (card.repetitions === 1) return isEn ? '3 days' : '3 Tage';
+    const d = Math.max(2, Math.round(card.intervalDays * card.easeFactor));
+    return isEn ? `${d} days` : `${d} Tage`;
   }
 
   // easy
   if (currentStage + 2 <= maxStage && currentStage < maxStage - 1) {
-    return `${currentStage + 2} Takte weg`;
+    return isEn ? `${currentStage + 2} bars hidden` : `${currentStage + 2} Takte weg`;
   }
-  if (card.repetitions === 0) return 'Fertig · 3 Tage';
-  return `${Math.max(4, Math.round(card.intervalDays * card.easeFactor * 1.3))} Tage`;
+  if (card.repetitions === 0) return isEn ? 'Done · 3 days' : 'Fertig · 3 Tage';
+  const d = Math.max(4, Math.round(card.intervalDays * card.easeFactor * 1.3));
+  return isEn ? `${d} days` : `${d} Tage`;
 }
 
-export function formatDueRelative(dueAt: number): string {
+export function formatDueRelative(dueAt: number, lang: Language = 'de'): string {
+  const isEn = lang === 'en';
   const diff = dueAt - Date.now();
-  if (diff <= 0) return 'Jetzt fällig';
+  if (diff <= 0) return isEn ? 'Due now' : 'Jetzt fällig';
   const hours = diff / (60 * 60 * 1000);
-  if (hours < 1) return `in ${Math.max(1, Math.round(hours * 60))} Min.`;
-  if (hours < 24) return `in ${Math.round(hours)} Std.`;
+  if (hours < 1) {
+    const mins = Math.max(1, Math.round(hours * 60));
+    return isEn ? `in ${mins} min` : `in ${mins} Min.`;
+  }
+  if (hours < 24) {
+    const hrs = Math.round(hours);
+    return isEn ? `in ${hrs} hr` : `in ${hrs} Std.`;
+  }
   const days = Math.round(hours / 24);
-  return days === 1 ? 'Morgen' : `in ${days} Tagen`;
+  if (days === 1) return isEn ? 'Tomorrow' : 'Morgen';
+  return isEn ? `in ${days} days` : `in ${days} Tagen`;
 }

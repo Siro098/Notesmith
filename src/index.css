@@ -143,8 +143,36 @@ button:disabled {
   border-radius: 99px;
 }
 
-.topbar-metronome {
+.topbar-right-controls {
   margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lang-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 99px;
+  background: var(--bg-base);
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.lang-switch-btn:hover {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.lang-switch-btn .lang-active {
+  color: var(--accent);
 }
 
 .app-main {
@@ -1273,8 +1301,23 @@ button:disabled {
   flex-shrink: 0;
 }
 
+.sheet-page-frame.theme-warm {
+  background: #fdf8ec;
+}
+
+.sheet-page-frame.theme-inverted {
+  background: #0e1117;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(148, 163, 184, 0.22);
+}
+
 .pdf-render-canvas {
   display: block;
+}
+
+.pdf-render-canvas.inverted,
+.snippet-canvas.inverted,
+.context-page-canvas.inverted {
+  filter: invert(0.92) hue-rotate(180deg) contrast(1.06);
 }
 
 .pdf-annotation-canvas {
@@ -2573,6 +2616,17 @@ button:disabled {
 @media (max-width: 640px) {
   .hide-mobile {
     display: none;
+  }
+
+  .topbar-right-controls {
+    gap: 6px;
+  }
+
+  .lang-switch-btn {
+    height: 32px;
+    padding: 0 8px;
+    font-size: 0.72rem;
+    gap: 4px;
   }
 
   /* Clean 2-row phone header: Row 1 = Brand + Metronome, Row 2 = 4-tab grid */

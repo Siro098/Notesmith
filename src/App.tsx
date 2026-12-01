@@ -8,6 +8,7 @@ import {
   Download,
   ExternalLink,
   FileCode2,
+  Globe,
   HardDrive,
   Heart,
   Info,
@@ -45,6 +46,7 @@ import {
   saveOrShareBackupFile,
   subscribeHardwareBack,
 } from './utils/nativePlatform';
+import { useI18n } from './i18n';
 import { MetronomeWidget } from './components/MetronomePanel';
 import { LibraryView } from './components/LibraryView';
 import { SetlistsView } from './components/SetlistsView';
@@ -63,6 +65,7 @@ function cleanFilenameToTitle(filename: string): string {
 }
 
 export const App: React.FC = () => {
+  const { lang, isEn, setLang, toggleLang } = useI18n();
   const { isPhone, isCompact } = useViewport();
   const [activeTab, setActiveTab] = useState<NavTab>('library');
   const [scores, setScores] = useState<ScoreMeta[]>([]);
@@ -133,13 +136,19 @@ export const App: React.FC = () => {
     try {
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
-        setImportStatusText(`Importiere ${i + 1}/${files.length}: ${file.name}`);
+        setImportStatusText(
+          isEn
+            ? `Importing ${i + 1}/${files.length}: ${file.name}`
+            : `Importiere ${i + 1}/${files.length}: ${file.name}`
+        );
         const buffer = await file.arrayBuffer();
         const { pageCount, thumbnailDataUrl } = await extractPdfPreview(buffer);
         const now = Date.now();
         const meta: ScoreMeta = {
           id: createId(),
-          title: cleanFilenameToTitle(file.name) || 'Unbenanntes Notenblatt',
+          title:
+            cleanFilenameToTitle(file.name) ||
+            (isEn ? 'Untitled Sheet' : 'Unbenanntes Notenblatt'),
           composer: '',
           category: categories[0] ?? '',
           pageCount,
@@ -153,7 +162,9 @@ export const App: React.FC = () => {
       await reloadData();
     } catch (err: unknown) {
       window.alert(
-        `Fehler beim PDF-Import: ${err instanceof Error ? err.message : 'Unbekannter Fehler'}`
+        isEn
+          ? `PDF import error: ${err instanceof Error ? err.message : 'Unknown error'}`
+          : `Fehler beim PDF-Import: ${err instanceof Error ? err.message : 'Unbekannter Fehler'}`
       );
     } finally {
       setIsImporting(false);
@@ -163,15 +174,15 @@ export const App: React.FC = () => {
 
   const handleCreateDemoScore = async () => {
     setIsImporting(true);
-    setImportStatusText('Erzeuge Beispiel-Marsch…');
+    setImportStatusText(isEn ? 'Generating demo march…' : 'Erzeuge Beispiel-Marsch…');
     try {
       const buffer = generateDemoMarchPdf();
       const { pageCount, thumbnailDataUrl } = await extractPdfPreview(buffer);
       const now = Date.now();
       const meta: ScoreMeta = {
         id: createId(),
-        title: 'Festmarsch der Musikfreunde',
-        composer: 'Trad. / Beispiel-Notenblatt',
+        title: isEn ? 'Festival March of the Band' : 'Festmarsch der Musikfreunde',
+        composer: isEn ? 'Trad. / Demo Sheet Music' : 'Trad. / Beispiel-Notenblatt',
         category: 'Marsch',
         pageCount,
         bpm: 116,
@@ -213,7 +224,6 @@ export const App: React.FC = () => {
     saveCategories(next);
     setCategories(next);
 
-    // Clear removed category from affected scores
     const affected = scores.filter((s) => s.category === name);
     for (const s of affected) {
       await updateScoreMeta({ ...s, category: '' });
@@ -259,33 +269,40 @@ export const App: React.FC = () => {
 
   const handleExportBackup = async () => {
     try {
-      setBackupMessage('Backup wird erstellt…');
+      setBackupMessage(isEn ? 'Creating backup…' : 'Backup wird erstellt…');
       const json = await exportFullBackup();
       const dateStr = new Date().toISOString().slice(0, 10);
       const msg = await saveOrShareBackupFile(
         `notesmith-backup-${dateStr}.notesmith.json`,
-        json
+        json,
+        lang
       );
       setBackupMessage(msg);
     } catch (err: unknown) {
       setBackupMessage(
-        `Fehler beim Export: ${err instanceof Error ? err.message : 'Unbekannt'}`
+        isEn
+          ? `Export error: ${err instanceof Error ? err.message : 'Unknown'}`
+          : `Fehler beim Export: ${err instanceof Error ? err.message : 'Unbekannt'}`
       );
     }
   };
 
   const handleImportBackupFile = async (file: File) => {
     try {
-      setBackupMessage('Backup wird eingelesen…');
+      setBackupMessage(isEn ? 'Reading backup…' : 'Backup wird eingelesen…');
       const text = await file.text();
       const res = await importFullBackup(text);
       await reloadData();
       setBackupMessage(
-        `Backup wiederhergestellt: ${res.scores} Notenblätter und ${res.setlists} Setlists geladen.`
+        isEn
+          ? `Backup restored: loaded ${res.scores} sheet music files and ${res.setlists} setlists.`
+          : `Backup wiederhergestellt: ${res.scores} Notenblätter und ${res.setlists} Setlists geladen.`
       );
     } catch (err: unknown) {
       setBackupMessage(
-        `Fehler beim Import: ${err instanceof Error ? err.message : 'Ungültige Datei'}`
+        isEn
+          ? `Import error: ${err instanceof Error ? err.message : 'Invalid file'}`
+          : `Fehler beim Import: ${err instanceof Error ? err.message : 'Ungültige Datei'}`
       );
     }
   };
@@ -352,18 +369,26 @@ export const App: React.FC = () => {
           <img src="/icon.svg" alt="Notesmith Logo" className="brand-logo" />
           <div>
             <span className="brand-name">Notesmith</span>
-            <span className="brand-tag">Digitale Vereinsmappe</span>
+            <span className="brand-tag">
+              {isEn ? 'Digital Band Folder' : 'Digitale Vereinsmappe'}
+            </span>
           </div>
         </div>
 
-        <nav className="main-nav" aria-label="Hauptnavigation">
+        <nav className="main-nav" aria-label={isEn ? 'Main navigation' : 'Hauptnavigation'}>
           <button
             type="button"
             className={`nav-tab ${activeTab === 'library' ? 'active' : ''}`}
             onClick={() => setActiveTab('library')}
           >
             <BookOpen size={17} />
-            <span>{isPhone ? 'Archiv' : 'Notenarchiv'}</span>
+            <span>
+              {isEn
+                ? 'Library'
+                : isPhone
+                  ? 'Archiv'
+                  : 'Notenarchiv'}
+            </span>
           </button>
           <button
             type="button"
@@ -380,7 +405,15 @@ export const App: React.FC = () => {
             onClick={() => setActiveTab('trainer')}
           >
             <Brain size={17} />
-            <span>{isPhone ? 'Lernen' : 'Auswendig'}</span>
+            <span>
+              {isEn
+                ? isPhone
+                  ? 'Learn'
+                  : 'Memorize'
+                : isPhone
+                  ? 'Lernen'
+                  : 'Auswendig'}
+            </span>
             {dueStudyCount > 0 && <span className="nav-badge">{dueStudyCount}</span>}
           </button>
           <button
@@ -389,7 +422,9 @@ export const App: React.FC = () => {
             onClick={() => setActiveTab('backup')}
           >
             <HardDrive size={17} />
-            <span>{isPhone ? 'Backup' : 'Sicherung'}</span>
+            <span>
+              {isEn ? 'Backup' : isPhone ? 'Backup' : 'Sicherung'}
+            </span>
           </button>
           <button
             type="button"
@@ -401,7 +436,18 @@ export const App: React.FC = () => {
           </button>
         </nav>
 
-        <div className="topbar-metronome">
+        <div className="topbar-right-controls">
+          <button
+            type="button"
+            className="lang-switch-btn"
+            onClick={toggleLang}
+            title={isEn ? 'Auf Deutsch umstellen' : 'Switch language to English'}
+          >
+            <Globe size={14} />
+            <span className={lang === 'de' ? 'lang-active' : ''}>DE</span>
+            <span style={{ opacity: 0.4 }}>·</span>
+            <span className={lang === 'en' ? 'lang-active' : ''}>EN</span>
+          </button>
           <MetronomeWidget compact={isCompact} />
         </div>
       </header>
@@ -477,9 +523,11 @@ export const App: React.FC = () => {
           <div className="view-container narrow">
             <div className="section-header">
               <div>
-                <h1>Datensicherung & Offline-Nutzung</h1>
+                <h1>{isEn ? 'Backup & Offline Storage' : 'Datensicherung & Offline-Nutzung'}</h1>
                 <p className="section-subtitle">
-                  100 % lokal ohne Cloud-Zwang, Werbung oder Abokosten
+                  {isEn
+                    ? '100% local – no mandatory cloud, no ads, no subscriptions'
+                    : '100 % lokal ohne Cloud-Zwang, Werbung oder Abokosten'}
                 </p>
               </div>
             </div>
@@ -490,10 +538,23 @@ export const App: React.FC = () => {
                   <ShieldCheck size={24} />
                 </div>
                 <div className="settings-card-content">
-                  <h2>Komplettes Backup exportieren & wiederherstellen</h2>
+                  <h2>
+                    {isEn
+                      ? 'Export & restore full backup'
+                      : 'Komplettes Backup exportieren & wiederherstellen'}
+                  </h2>
                   <p>
-                    Aktuell belegen <strong>{scores.length} Stücke</strong> rund{' '}
-                    <strong>{totalStorageMb} MB</strong> im lokalen Gerätespeicher. Exportiere regelmäßig eine Sicherungsdatei, um deine Noten, Setlists und handschriftlichen Eintragungen auf ein zweites Tablet oder den PC zu übertragen.
+                    {isEn ? (
+                      <>
+                        Currently <strong>{scores.length} pieces</strong> occupy roughly{' '}
+                        <strong>{totalStorageMb} MB</strong> in local device storage. Export a backup file regularly to transfer your sheet music, setlists, study snippets, and handwritten markings to a second tablet or PC.
+                      </>
+                    ) : (
+                      <>
+                        Aktuell belegen <strong>{scores.length} Stücke</strong> rund{' '}
+                        <strong>{totalStorageMb} MB</strong> im lokalen Gerätespeicher. Exportiere regelmäßig eine Sicherungsdatei, um deine Noten, Setlists und handschriftlichen Eintragungen auf ein zweites Tablet oder den PC zu übertragen.
+                      </>
+                    )}
                   </p>
 
                   <input
@@ -516,14 +577,16 @@ export const App: React.FC = () => {
                       className="btn-primary"
                       onClick={handleExportBackup}
                     >
-                      <Download size={18} /> Backup herunterladen
+                      <Download size={18} />{' '}
+                      {isEn ? 'Download Backup' : 'Backup herunterladen'}
                     </button>
                     <button
                       type="button"
                       className="btn-secondary"
                       onClick={() => backupInputRef.current?.click()}
                     >
-                      <UploadCloud size={18} /> Backup-Datei einspielen
+                      <UploadCloud size={18} />{' '}
+                      {isEn ? 'Import Backup File' : 'Backup-Datei einspielen'}
                     </button>
                   </div>
 
@@ -538,28 +601,61 @@ export const App: React.FC = () => {
                 <div className="settings-card-content">
                   <h2>
                     {isNativeApp()
-                      ? 'Tipps für dein Android-Tablet im Musikverein'
-                      : 'Auf Tablet als App installieren'}
+                      ? isEn
+                        ? 'Tips for your Android tablet on stage'
+                        : 'Tipps für dein Android-Tablet im Musikverein'
+                      : isEn
+                        ? 'Install on your tablet as an app'
+                        : 'Auf Tablet als App installieren'}
                   </h2>
                   {isNativeApp() ? (
                     <ul className="install-steps">
                       <li>
-                        <strong>Display bleibt automatisch wach:</strong> Solange Notesmith geöffnet ist, schaltet sich dein Tablet-Bildschirm während der Probe oder beim Auftritt nicht ab.
+                        <strong>
+                          {isEn ? 'Screen stays awake automatically:' : 'Display bleibt automatisch wach:'}
+                        </strong>{' '}
+                        {isEn
+                          ? 'While Notesmith is open, your tablet display will not turn off during rehearsals or concerts.'
+                          : 'Solange Notesmith geöffnet ist, schaltet sich dein Tablet-Bildschirm während der Probe oder beim Auftritt nicht ab.'}
                       </li>
                       <li>
-                        <strong>Bluetooth-Fußpedal:</strong> Koppeln genügt – Pfeiltasten, PageUp/PageDown und Leertaste blättern automatisch um (am Stückende direkt zum nächsten Setlist-Stück).
+                        <strong>
+                          {isEn ? 'Dark Stage Inverter:' : 'Dunkle Bühne (Invertieren):'}
+                        </strong>{' '}
+                        {isEn
+                          ? 'Tap the moon icon in the score reader so white sheet music turns dark and will not shine brightly on dark stages.'
+                          : 'Tippe im Notenleser oben auf das Mond-Symbol, damit das Notenblatt abgedunkelt wird und auf dunklen Bühnen nicht weiß blendet.'}
                       </li>
                       <li>
-                        <strong>Noten mit Registerkollegen teilen:</strong> Über „Backup herunterladen“ öffnet sich das Android-Teilen-Menü (z. B. Quick Share oder „In Dateien speichern“).
+                        <strong>
+                          {isEn ? 'Bluetooth foot pedal:' : 'Bluetooth-Fußpedal:'}
+                        </strong>{' '}
+                        {isEn
+                          ? 'Simply pair your pedal – arrow keys, PageUp/PageDown, and Spacebar turn pages automatically (and jump straight to the next setlist piece).'
+                          : 'Koppeln genügt – Pfeiltasten, PageUp/PageDown und Leertaste blättern automatisch um (am Stückende direkt zum nächsten Setlist-Stück).'}
                       </li>
                     </ul>
                   ) : (
                     <ul className="install-steps">
                       <li>
-                        <strong>Android-Tablet:</strong> Installiere direkt die mitgelieferte <code>Notesmith.apk</code>-App für eine echte native Vollbild-App ohne Browser.
+                        <strong>{isEn ? 'Android tablet:' : 'Android-Tablet:'}</strong>{' '}
+                        {isEn ? (
+                          <>
+                            Install the standalone <code>Notesmith.apk</code> for a native fullscreen app without browser bars.
+                          </>
+                        ) : (
+                          <>
+                            Installiere direkt die mitgelieferte <code>Notesmith.apk</code>-App für eine echte native Vollbild-App ohne Browser.
+                          </>
+                        )}
                       </li>
                       <li>
-                        <strong>Komplett offline im Festzelt:</strong> Alle Noten-PDFs, Setlists und Stift-Markierungen liegen 100 % lokal auf deinem Gerät.
+                        <strong>
+                          {isEn ? 'Dark Stage Mode & 100% offline:' : 'Dunkle Bühne & 100 % offline:'}
+                        </strong>{' '}
+                        {isEn
+                          ? 'All PDFs, setlists, and pen markings stay locally on your device, including a glare-free dark sheet inverter for evening concerts.'
+                          : 'Alle Noten-PDFs, Setlists und Stift-Markierungen liegen 100 % lokal auf deinem Gerät – inklusive blendfreiem Dunkel-Modus für Abendkonzerte.'}
                       </li>
                     </ul>
                   )}
@@ -573,14 +669,47 @@ export const App: React.FC = () => {
           <div className="view-container narrow">
             <div className="section-header">
               <div>
-                <h1>Über Notesmith & Lizenz</h1>
+                <h1>{isEn ? 'About Notesmith & License' : 'Über Notesmith & Lizenz'}</h1>
                 <p className="section-subtitle">
-                  Kostenlose, quelloffene Software für Musikvereine – ohne Werbung, ohne Abo
+                  {isEn
+                    ? 'Free, source-available software for bands & ensembles – no ads, no subscriptions'
+                    : 'Kostenlose, quelloffene Software für Musikvereine – ohne Werbung, ohne Abo'}
                 </p>
               </div>
             </div>
 
             <div className="info-cards-stack">
+              {/* Language Switcher Card */}
+              <section className="settings-card">
+                <div className="settings-card-icon">
+                  <Globe size={24} />
+                </div>
+                <div className="settings-card-content">
+                  <h2>{isEn ? 'Language / Sprache' : 'Sprache / Language'}</h2>
+                  <p>
+                    {isEn
+                      ? 'Choose your preferred interface language:'
+                      : 'Wähle die Anzeigesprache der App:'}
+                  </p>
+                  <div className="backup-btn-row">
+                    <button
+                      type="button"
+                      className={lang === 'de' ? 'btn-primary' : 'btn-secondary'}
+                      onClick={() => setLang('de')}
+                    >
+                      Deutsch
+                    </button>
+                    <button
+                      type="button"
+                      className={lang === 'en' ? 'btn-primary' : 'btn-secondary'}
+                      onClick={() => setLang('en')}
+                    >
+                      English
+                    </button>
+                  </div>
+                </div>
+              </section>
+
               {/* Author / Made by Card */}
               <section className="settings-card">
                 <div className="settings-card-icon">
@@ -589,7 +718,9 @@ export const App: React.FC = () => {
                 <div className="settings-card-content">
                   <h2>Made by Simon Liebl</h2>
                   <p>
-                    Entwickelt für Musikerinnen und Musiker im Musikverein, um Noten, Setlists, Metronom und Auswendiglernen ohne nervige Werbung oder Abo-Kosten auf einem Gerät dabeizuhaben.
+                    {isEn
+                      ? 'Built for concert, marching, and community band musicians to keep sheet music, setlists, metronome, and memorization practice on one device without annoying ads or subscription fees.'
+                      : 'Entwickelt für Musikerinnen und Musiker im Musikverein, um Noten, Setlists, Metronom und Auswendiglernen ohne nervige Werbung oder Abo-Kosten auf einem Gerät dabeizuhaben.'}
                   </p>
                   <div className="backup-btn-row">
                     <a
@@ -611,9 +742,17 @@ export const App: React.FC = () => {
                   <Coffee size={24} />
                 </div>
                 <div className="settings-card-content">
-                  <h2>Freiwillige Unterstützung</h2>
+                  <h2>{isEn ? 'Voluntary Support' : 'Freiwillige Unterstützung'}</h2>
                   <p>
-                    <strong>Wichtiger Hinweis:</strong> Notesmith ist und bleibt zu 100 % kostenlos, ohne versteckte Kosten und ohne eingeschränkte Funktionen nutzbar. Eine Spende ist <strong>komplett freiwillig</strong> und absolut kein Muss – wenn dir die App in der Probe oder beim Auftritt Freude macht und du magst, kannst du mir gerne einen virtuellen Kaffee spendieren:
+                    {isEn ? (
+                      <>
+                        <strong>Important note:</strong> Notesmith is and will remain 100% free to use with zero hidden costs or locked features. Supporting the project is <strong>completely voluntary</strong> – if you enjoy using the app in rehearsals or concerts and feel like it, you are welcome to buy me a virtual coffee:
+                      </>
+                    ) : (
+                      <>
+                        <strong>Wichtiger Hinweis:</strong> Notesmith ist und bleibt zu 100 % kostenlos, ohne versteckte Kosten und ohne eingeschränkte Funktionen nutzbar. Eine Spende ist <strong>komplett freiwillig</strong> und absolut kein Muss – wenn dir die App in der Probe oder beim Auftritt Freude macht und du magst, kannst du mir gerne einen virtuellen Kaffee spendieren:
+                      </>
+                    )}
                   </p>
                   <div className="backup-btn-row">
                     <a
@@ -623,7 +762,9 @@ export const App: React.FC = () => {
                       className="btn-primary link-btn"
                     >
                       <Coffee size={18} />
-                      <span>Buy Me a Coffee (freiwillig)</span>
+                      <span>
+                        {isEn ? 'Buy Me a Coffee (voluntary)' : 'Buy Me a Coffee (freiwillig)'}
+                      </span>
                       <ExternalLink size={15} />
                     </a>
                   </div>
@@ -636,17 +777,39 @@ export const App: React.FC = () => {
                   <Scale size={24} />
                 </div>
                 <div className="settings-card-content">
-                  <h2>Lizenzvermerk – PolyForm Noncommercial 1.0.0</h2>
+                  <h2>
+                    {isEn
+                      ? 'License Notice – PolyForm Noncommercial 1.0.0'
+                      : 'Lizenzvermerk – PolyForm Noncommercial 1.0.0'}
+                  </h2>
                   <p>
                     <code>Required Notice: Copyright (c) Simon Liebl (https://github.com/siro098)</code>
                   </p>
                   <p>
-                    Notesmith steht unter der{' '}
-                    <strong>PolyForm Noncommercial License 1.0.0</strong>. Private Nutzung, Hobby- &amp; Amateurmusik sowie die Nutzung in gemeinnützigen Musikvereinen und Bildungseinrichtungen sind komplett frei; jeglicher kommerzielle Verkauf, Weiterverkauf oder kostenpflichtige Vertrieb der Software durch Dritte ist untersagt.
+                    {isEn ? (
+                      <>
+                        Notesmith is licensed under the{' '}
+                        <strong>PolyForm Noncommercial License 1.0.0</strong>. Personal use, hobby &amp; amateur music, non-profit bands/associations, and educational institutions are completely free; any commercial sale, resale, or paid distribution of the software by third parties is prohibited.
+                      </>
+                    ) : (
+                      <>
+                        Notesmith steht unter der{' '}
+                        <strong>PolyForm Noncommercial License 1.0.0</strong>. Private Nutzung, Hobby- &amp; Amateurmusik sowie die Nutzung in gemeinnützigen Musikvereinen und Bildungseinrichtungen sind komplett frei; jeglicher kommerzielle Verkauf, Weiterverkauf oder kostenpflichtige Vertrieb der Software durch Dritte ist untersagt.
+                      </>
+                    )}
                   </p>
                   <p>
-                    <strong>Zusatzgenehmigung für Musiker, Dirigenten &amp; Unterricht:</strong>{' '}
-                    Das Nutzen der <em>unveränderten</em> App zum Üben, Proben, Dirigieren, Unterrichten und Auftreten ist ausdrücklich <strong>auch bei bezahlten Auftritten (Gagen), Honorartätigkeiten oder entgeltlichem Musikunterricht kostenlos erlaubt</strong>. Die Bereitstellung erfolgt ohne jegliche Gewährleistung.
+                    {isEn ? (
+                      <>
+                        <strong>Additional Permission for Musicians, Conductors &amp; Educators:</strong>{' '}
+                        Using the <em>unmodified</em> app as a tool for practicing, rehearsing, conducting, teaching, and performing music is expressly <strong>permitted free of charge even in connection with paid gigs, honoraria, or paid music lessons</strong>. Provided without warranty of any kind.
+                      </>
+                    ) : (
+                      <>
+                        <strong>Zusatzgenehmigung für Musiker, Dirigenten &amp; Unterricht:</strong>{' '}
+                        Das Nutzen der <em>unveränderten</em> App zum Üben, Proben, Dirigieren, Unterrichten und Auftreten ist ausdrücklich <strong>auch bei bezahlten Auftritten (Gagen), Honorartätigkeiten oder entgeltlichem Musikunterricht kostenlos erlaubt</strong>. Die Bereitstellung erfolgt ohne jegliche Gewährleistung.
+                      </>
+                    )}
                   </p>
                   <div className="backup-btn-row">
                     <a
@@ -664,7 +827,9 @@ export const App: React.FC = () => {
                       rel="noopener noreferrer"
                       className="btn-outline link-btn"
                     >
-                      <span>Vollständige LICENSE &amp; Zusatz</span>
+                      <span>
+                        {isEn ? 'Full LICENSE & Exception' : 'Vollständige LICENSE & Zusatz'}
+                      </span>
                       <ExternalLink size={15} />
                     </a>
                   </div>
@@ -677,9 +842,13 @@ export const App: React.FC = () => {
                   <FileCode2 size={24} />
                 </div>
                 <div className="settings-card-content full-width-content">
-                  <h2>Verwendete Open-Source-Bibliotheken</h2>
+                  <h2>
+                    {isEn ? 'Open-Source Libraries Used' : 'Verwendete Open-Source-Bibliotheken'}
+                  </h2>
                   <p>
-                    Notesmith nutzt bewährte freie Open-Source-Komponenten (u. a. React, PDF.js, Capacitor, Lucide und idb). Hier findest du alle zugehörigen Copyright-Vermerke und Lizenztexte:
+                    {isEn
+                      ? 'Notesmith builds upon proven open-source components (including React, PDF.js, Capacitor, Lucide, and idb). Below are all corresponding copyright notices and license texts:'
+                      : 'Notesmith nutzt bewährte freie Open-Source-Komponenten (u. a. React, PDF.js, Capacitor, Lucide und idb). Hier findest du alle zugehörigen Copyright-Vermerke und Lizenztexte:'}
                   </p>
 
                   <button
@@ -689,8 +858,12 @@ export const App: React.FC = () => {
                   >
                     <span>
                       {showOssLicenses
-                        ? 'Drittanbieter-Lizenzen ausblenden'
-                        : 'Copyright-Vermerke & Lizenztexte anzeigen'}
+                        ? isEn
+                          ? 'Hide third-party licenses'
+                          : 'Drittanbieter-Lizenzen ausblenden'
+                        : isEn
+                          ? 'Show copyright notices & license texts'
+                          : 'Copyright-Vermerke & Lizenztexte anzeigen'}
                     </span>
                     {showOssLicenses ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                   </button>

@@ -4,7 +4,6 @@ import {
   Brain,
   ChevronDown,
   ChevronUp,
-  Coffee,
   Download,
   ExternalLink,
   FileCode2,
@@ -710,7 +709,7 @@ export const App: React.FC = () => {
                 </div>
               </section>
 
-              {/* Author / Made by Card */}
+              {/* Author / Made by & GitHub Project Card (100% Store-compliant) */}
               <section className="settings-card">
                 <div className="settings-card-icon">
                   <Heart size={24} />
@@ -719,10 +718,21 @@ export const App: React.FC = () => {
                   <h2>Made by Simon Liebl</h2>
                   <p>
                     {isEn
-                      ? 'Built for concert, marching, and community band musicians to keep sheet music, setlists, metronome, and memorization practice on one device without annoying ads or subscription fees.'
-                      : 'Entwickelt für Musikerinnen und Musiker im Musikverein, um Noten, Setlists, Metronom und Auswendiglernen ohne nervige Werbung oder Abo-Kosten auf einem Gerät dabeizuhaben.'}
+                      ? 'Built for concert, marching, and community band musicians to keep sheet music, setlists, metronome, and memorization practice on one device – 100% ad-free and offline. Source code, documentation, updates, and feedback are available on the official GitHub project page:'
+                      : 'Entwickelt für Musikerinnen und Musiker im Musikverein, um Noten, Setlists, Metronom und Auswendiglernen komplett werbefrei und lokal auf einem Gerät dabeizuhaben. Den Quellcode, Dokumentation, Updates und Möglichkeiten für Feedback findest du auf GitHub:'}
                   </p>
                   <div className="backup-btn-row">
+                    <a
+                      href="https://github.com/Siro098/Notesmith"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-primary link-btn"
+                    >
+                      <span>
+                        {isEn ? 'Project on GitHub' : 'Projekt auf GitHub'}
+                      </span>
+                      <ExternalLink size={16} />
+                    </a>
                     <a
                       href="https://github.com/siro098"
                       target="_blank"
@@ -731,41 +741,6 @@ export const App: React.FC = () => {
                     >
                       <span>github.com/siro098</span>
                       <ExternalLink size={16} />
-                    </a>
-                  </div>
-                </div>
-              </section>
-
-              {/* Voluntary Buy Me a Coffee Card */}
-              <section className="settings-card coffee-card">
-                <div className="settings-card-icon">
-                  <Coffee size={24} />
-                </div>
-                <div className="settings-card-content">
-                  <h2>{isEn ? 'Voluntary Support' : 'Freiwillige Unterstützung'}</h2>
-                  <p>
-                    {isEn ? (
-                      <>
-                        <strong>Important note:</strong> Notesmith is and will remain 100% free to use with zero hidden costs or locked features. Supporting the project is <strong>completely voluntary</strong> – if you enjoy using the app in rehearsals or concerts and feel like it, you are welcome to buy me a virtual coffee:
-                      </>
-                    ) : (
-                      <>
-                        <strong>Wichtiger Hinweis:</strong> Notesmith ist und bleibt zu 100 % kostenlos, ohne versteckte Kosten und ohne eingeschränkte Funktionen nutzbar. Eine Spende ist <strong>komplett freiwillig</strong> und absolut kein Muss – wenn dir die App in der Probe oder beim Auftritt Freude macht und du magst, kannst du mir gerne einen virtuellen Kaffee spendieren:
-                      </>
-                    )}
-                  </p>
-                  <div className="backup-btn-row">
-                    <a
-                      href="https://buymeacoffee.com/siro098"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn-primary link-btn"
-                    >
-                      <Coffee size={18} />
-                      <span>
-                        {isEn ? 'Buy Me a Coffee (voluntary)' : 'Buy Me a Coffee (freiwillig)'}
-                      </span>
-                      <ExternalLink size={15} />
                     </a>
                   </div>
                 </div>

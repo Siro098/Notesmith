@@ -32,7 +32,7 @@ werden **ausschließlich lokal im internen Anwendungsspeicher deines Endgeräts*
 - **Backup-Export / Teilen:** Wenn du im Bereich *Sicherung / Backup* aktiv auf *Backup herunterladen* tippst, wird lokal eine `.notesmith.json`-Sicherungsdatei erzeugt und über den Standard-Speichern- bzw. Teilen-Dialog deines Betriebssystems übergeben. Wohin du diese Datei speicherst oder teilst, entscheidest allein du.
 
 ### 4. Externe Links
-Im Bereich *Info* enthält die App optionale weiterführende Links (z. B. zum Quellcode auf GitHub, zu den Lizenztexten oder zur freiwilligen Unterstützungsseite auf Buy Me a Coffee). Diese Webseiten werden **nur dann** in deinem externen System-Browser geöffnet, wenn du aktiv auf den jeweiligen Link tippst. Ab diesem Zeitpunkt gelten die Datenschutzbestimmungen des jeweiligen Webseitenbetreibers.
+Im Bereich *Info* enthält die App optionale weiterführende Links (z. B. zum Quellcode auf GitHub oder zu den Lizenztexten). Diese Webseiten werden **nur dann** in deinem externen System-Browser geöffnet, wenn du aktiv auf den jeweiligen Link tippst. Ab diesem Zeitpunkt gelten die Datenschutzbestimmungen des jeweiligen Webseitenbetreibers.
 
 ### 5. Datenlöschung & Kontrolle
 Du hast jederzeit die vollständige Kontrolle über sämtliche lokalen Daten:
@@ -74,7 +74,7 @@ is stored **exclusively locally on your own device** (IndexedDB / `localStorage`
 - **Backup Export / Share:** When you explicitly tap *Download Backup*, Notesmith generates a local `.notesmith.json` file and hands it over to your operating system's native save/share sheet under your sole control.
 
 ### 4. External Links
-The *Info* section includes optional external links (such as the GitHub repository, license texts, and a voluntary Buy Me a Coffee page). These external websites are **only** opened in your system browser if you actively tap them, at which point the respective website's privacy policy applies.
+The *Info* section includes optional external links (such as the GitHub repository and license texts). These external websites are **only** opened in your system browser if you actively tap them, at which point the respective website's privacy policy applies.
 
 ### 5. Data Retention & Deletion
 You retain full control over all data stored on your device at all times:
